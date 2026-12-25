@@ -1349,3 +1349,6 @@ if(ICO_RUN_TESTS)
         add_test(NAME credits_${_slug} COMMAND credits_test "${CMAKE_CURRENT_BINARY_DIR}" ${_slug})
     endforeach()
 endif()
+
+# THOR: the lower screen
+include("${CMAKE_SOURCE_DIR}/thor/native/thor.cmake")

@@ -1,6 +1,7 @@
 /* vk_swapchain.c: the swapchain over SDL3's Vulkan surface.  Absent when
  * the device is headless (RhiDeviceDesc.sdlWindow == NULL). */
 #include "vk_internal.h"
+#include "../../../thor/render/thor_lower.h" /* THOR: */
 #include "rhi_vk.h"
 #include <stdlib.h>
 #include <string.h>
@@ -1809,6 +1810,7 @@ static void vkr_present(bool defer)
     t_split.called = true;
     vkr_late_add(&g_vkr.late.presentNs, t_split.callNs);
     vkr_late_add(&g_vkr.late.presents, 1u);
+    thor_lower_show(f); /* THOR: the lower screen after the top one */
     f->acq.acquired = false;
     f->acq.signalled = false;
     if (__atomic_load_n(&g_vkr.swapAcquired, __ATOMIC_RELAXED) > 0u) {

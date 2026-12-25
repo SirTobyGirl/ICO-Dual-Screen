@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What ICO Dual Screen adds to the app's manifest; merged in by the build (android/app/build.gradle). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- the updater hands a downloaded version to Android's own installer, which asks the player -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application>
+        <activity
+            android:name="io.github.sirtobygirl.ico.AlignActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
+    </application>
+</manifest>

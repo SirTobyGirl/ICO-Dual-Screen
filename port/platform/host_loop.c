@@ -28,6 +28,7 @@
 #include "state_port.h"
 #include "state_registry.h"
 #include "trace_host.h"
+#include "../../thor/native/thor.h" /* THOR: */
 
 /* The game's main (common/src/main.c, renamed by CMakeLists.txt) and its
    video mode word: systemStatus[0] is 0 for NTSC (60 Hz), 1 for PAL. */
@@ -200,6 +201,7 @@ void ico_host_step(void)
        again on the page once the title's menu is back */
     ico_unused_host_poll();
     pad_light_poll();
+    thor_host_poll(); /* THOR: the lower screen */
     /* RetroAchievements (ra_host_port.h): the network's answers, then the
        set's frames at a new Main tick from the snapshot the poll above
        took, else its idle work; nothing at all while signed out. After the

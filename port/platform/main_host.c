@@ -189,6 +189,10 @@ extern int systemStatus[]; /* common/src/main.c: [0] the video mode word */
 void ui__font_prefer_chinese(int on);
 #endif
 
+#include "../../thor/native/thor_lock.h" /* THOR: */
+ThorHostHold thor_host_hold; /* THOR: */
+ThorHostMore thor_host_more; /* THOR: */
+
 /* the disc named for the start-up screen's readers (early_disc.h), at the
    file's end */
 static void early_disc_mounted(const char *source);
@@ -2943,7 +2947,13 @@ static int host_main(int argc, char **argv)
     ico_host_init();
     ico_diag_milestone("boot ran until every thread waits");
     for (;;) {
-        ico_host_step();
+        /* THOR: a game played together may have to wait for the other's pad */
+        if (thor_host_hold == NULL || !thor_host_hold()) {
+            ico_host_step();
+        }
+        if (thor_host_more != NULL) {
+            thor_host_more();
+        }
         /* the quiescent point: every game thread waits, the frame closed;
            a latched save, load or delete runs here (state.h) */
         ico_state_host_poll();

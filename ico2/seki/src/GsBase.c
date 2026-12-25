@@ -160,6 +160,7 @@ extern void ico_camera_wall_forget(void);
 extern int ico_video_effect_softening(void);
 /* port/game/video_options.c: the Cinematic bars switch, 1 = on */
 extern int ico_video_effect_cinematic_bars(void);
+extern float thor_view_reach; /* THOR: below */
 
 /* Point the double buffer's two display and two draw environments at the
  * frame this stage draws into: the low nine bits of each frame word carry the
@@ -823,7 +824,8 @@ static void gsb_scissorOnDemo(void)
         dl_SetDLPriority(PAL_NTSCAUG6JUN26(11, 12));
         /* PC port: Options > Effects > Cinematic bars off skips the bars
            (and the subtitle dimming that rides on them); the ramp above still runs */
-        if (ico_video_effect_cinematic_bars()) {
+        /* THOR: nor between the two screens' pictures */
+        if (ico_video_effect_cinematic_bars() && thor_view_reach <= 1.0f) {
 #ifdef ICO_RD
             /* PC port: rd_post(RD_POST_LETTERBOX): the scene
            environment, TEST 0x30000, Z write on, PABE 0, ALPHA 0x64 with
@@ -2892,6 +2894,11 @@ static int gsbHostClipFlags(const float *r, float cw)
    clips (32 or 36).  At 4:3 it only keeps boxes within the margin of a
    plane, which the PS2 dropped or kept by the same toss. */
 
+/* THOR: how far below the picture's middle something is still seen, in
+   halves of its height: more than 1 while the lower screen carries the
+   picture on (thor/render/thor_view.h) */
+float thor_view_reach = 1.0f;
+
 static int gsbHostDropFlags(const float *r, float cw)
 {
     const float w = __builtin_fabsf(cw) * (1.0f + GSB_DROP_REL) + GSB_DROP_ABS;
@@ -2899,7 +2906,7 @@ static int gsbHostDropFlags(const float *r, float cw)
 
     f |= (r[0] > w) << 0;
     f |= (r[0] < -w) << 1;
-    f |= (r[1] > w) << 2;
+    f |= (r[1] > w * thor_view_reach) << 2; /* THOR: */
     f |= (r[1] < -w) << 3;
     f |= (r[2] > w) << 4;
     f |= (r[2] < -w) << 5;
@@ -3082,7 +3089,10 @@ float gsb_HostShadowClipX(void)
    most 768: GS y 1280 .. 2816, inside the range test) */
 float gsb_HostShadowClipY(void)
 {
-    return ico_shadow_clip_y(ico_region, ScreenHeight);
+    const float reach = thor_view_reach * (float)ScreenHeight * 0.6f; /* THOR: */
+    const float y = ico_shadow_clip_y(ico_region, ScreenHeight);
+
+    return thor_view_reach > 1.0f && reach > y ? reach : y;
 }
 
 /* PC port: one line when the box is not the European disc's proportion of

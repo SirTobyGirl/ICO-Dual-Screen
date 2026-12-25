@@ -65,6 +65,7 @@ public class IcoActivity extends SDLActivity {
         }
         sInstance = this;
         super.onCreate(savedInstanceState);
+        io.github.sirtobygirl.ico.Thor.begin(this); // THOR: the lower screen
     }
 
     // The screen's density and fold for the touch controls' layout
@@ -974,6 +975,7 @@ public class IcoActivity extends SDLActivity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (io.github.sirtobygirl.ico.Thor.result(requestCode, resultCode, data)) return; // THOR: the save folder
         if (requestCode != PICK_REQUEST && requestCode != CREATE_REQUEST) {
             super.onActivityResult(requestCode, resultCode, data);
             return;

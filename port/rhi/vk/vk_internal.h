@@ -399,6 +399,9 @@ typedef struct VkrFrame {
     uint32_t gen;
     /* the slot's swapchain image (VkrAcquire) */
     VkrAcquire acq;
+    /* THOR: the lower screen's picture of this frame (thor/render/thor_lower.h) */
+    uint64_t thorImage;
+    uint32_t thorW, thorH;
     /* rhi_set_submit_tag's numbers for the slot's submits (the loss
      * report's and rhi_gpu_progress's names), set by the recording thread
      * after the slot's recycle and read by the slot's submits */

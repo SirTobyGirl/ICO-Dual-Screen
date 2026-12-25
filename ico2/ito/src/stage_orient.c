@@ -267,6 +267,22 @@ inline int StageOrientGet(VECTOR *ret, int stA, int stB)
     return 1;
 }
 
+/* THOR: where a stage lies in the castle, for the lower screen's map: its
+   turn and its place; 0 when it has none. Reads only. */
+int thor_stage_place(int stage, float out[4])
+{
+    const int i = stageOrientIdx[stage];
+
+    if (i < 0) {
+        return 0;
+    }
+    out[0] = stageOrientDefs[i].angle;
+    out[1] = stageOrientDefs[i].pos[0];
+    out[2] = stageOrientDefs[i].pos[1];
+    out[3] = stageOrientDefs[i].pos[2];
+    return 1;
+}
+
 static int StageOrientGet2(VECTOR *ret, int stA, VECTOR *posA, int stB, VECTOR *posB)
 {
     int a = stageOrientIdx[stA];

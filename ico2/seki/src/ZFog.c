@@ -237,6 +237,11 @@ void fog_MakeFogClut(void)
    and 16..23 of every 32 traded, and the GS's CSM1 lookup of index n reads
    storage entry n with bits 3 and 4 swapped, which undoes it.  Each word is
    R, G, B, A from the low byte up, as the GS reads a PSMCT32 CLUT entry. */
+/* THOR: how many times as far away the fog lies (1: the room's own). The
+   index is the GS Z's upper byte, which goes with one over the distance: so
+   the strength at n is the one the room gives at n times that */
+float thor_fog_distance = 1.0f;
+
 static void fogHostLut(unsigned char *lut)
 {
     int n;
@@ -249,6 +254,11 @@ static void fogHostLut(unsigned char *lut)
         lut[n * 4 + 1] = (unsigned char)((w >> 8) & 0xFF);
         lut[n * 4 + 2] = (unsigned char)((w >> 16) & 0xFF);
         lut[n * 4 + 3] = (unsigned char)(w >> 24);
+    }
+    for (n = 0; thor_fog_distance > 1.0f && n < 256; n++) { /* THOR: */
+        const int at = (int)((float)n * thor_fog_distance + 0.5f);
+
+        lut[n * 4 + 3] = lut[(at < 255 ? at : 255) * 4 + 3];
     }
 }
 

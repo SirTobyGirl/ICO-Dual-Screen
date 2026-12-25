@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Our own icon: two screens and one bridge that runs down through both, with two lights on it. No game art. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group>
+        <clip-path android:pathData="M32,26h44a2.5,2.5 0,0 1,2.5 2.5v22.5a2.5,2.5 0,0 1,-2.5 2.5h-44a2.5,2.5 0,0 1,-2.5 -2.5v-22.5a2.5,2.5 0,0 1,2.5 -2.5z M42,57h24a2.5,2.5 0,0 1,2.5 2.5v19a2.5,2.5 0,0 1,-2.5 2.5h-24a2.5,2.5 0,0 1,-2.5 -2.5v-19a2.5,2.5 0,0 1,2.5 -2.5z" />
+        <path android:pathData="M29,25h50v57h-50z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="54" android:startY="25" android:endX="54" android:endY="82">
+                    <item android:offset="0" android:color="#FFEFF1E6" />
+                    <item android:offset="0.5" android:color="#FFA9BDB2" />
+                    <item android:offset="1" android:color="#FF2F4A45" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#CCFFFDF2" android:pathData="M65,29.5a5,5 0,1 1,0 10a5,5 0,1 1,0 -10z" />
+        <!-- far tower and wall -->
+        <path android:fillColor="#FF8FA59B" android:pathData="M29,42h6v-9h1.2v-1.5h1.6v1.5h1.6v-1.5h1.6v1.5h1.6v-1.5h1.6v1.5h1.2v9h6v40h-22.4z" />
+        <!-- the bridge: deck, piers, arches -->
+        <path android:fillColor="#FF24332F" android:fillType="evenOdd"
+            android:pathData="M29,44.5h50v4h-50z M41.5,48h5v34h-5z M61.5,48h5v34h-5z M46,48h16v7.5q-1.5,-6 -8,-6t-8,6z M29,48h13v7q-1.8,-5.5 -8,-5.5q-3,0 -5,1.5z M66,48h13v3q-2,-1.5 -5,-1.5q-6.200,0 -8,5.5z" />
+        <path android:fillColor="#FFB85A36" android:pathData="M51,40.6a1.7,1.7 0,1 1,0 3.4a1.7,1.7 0,1 1,0 -3.4z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M56.2,39.8a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z" />
+    </group>
+    <path android:strokeColor="#FFD9D6C8" android:strokeWidth="1.3"
+        android:pathData="M32,26h44a2.5,2.5 0,0 1,2.5 2.5v22.5a2.5,2.5 0,0 1,-2.5 2.5h-44a2.5,2.5 0,0 1,-2.5 -2.5v-22.5a2.5,2.5 0,0 1,2.5 -2.5z M42,57h24a2.5,2.5 0,0 1,2.5 2.5v19a2.5,2.5 0,0 1,-2.5 2.5h-24a2.5,2.5 0,0 1,-2.5 -2.5v-19a2.5,2.5 0,0 1,2.5 -2.5z" />
+</vector>

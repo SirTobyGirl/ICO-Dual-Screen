@@ -1,6 +1,7 @@
 /* vk_device.c: instance, physical device selection, logical device, limits,
  * validation layers and the handle pools of the Vulkan backend. */
 #include "vk_internal.h"
+#include "../../../thor/render/thor_lower.h" /* THOR: */
 #include "rhi_vk.h"
 #include "../rhi_backend.h"
 #include "../rhi_adapter.h"
@@ -3671,6 +3672,7 @@ void rhi_shutdown(void)
     if (g_vkr.device) {
         vkDeviceWaitIdle(g_vkr.device);
         vkr_present_wait_shutdown(); /* the thread waiting on presents */
+        thor_lower_shutdown();       /* THOR: */
         vkr_swapchain_destroy();
         vkr_frames_shutdown();
         vkr_release_all_objects();

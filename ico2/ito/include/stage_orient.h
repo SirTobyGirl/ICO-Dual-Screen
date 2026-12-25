@@ -12,6 +12,7 @@
 
 void StageOrientInit(void);
 int StageOrientGet(VECTOR *ret, int stA, int stB);
+int thor_stage_place(int stage, float out[4]); /* THOR: */
 
 int OtherStagePositionGet(float *ret, int stA, int stB, float *pos);
 

@@ -542,7 +542,7 @@ endif()
 if(_ico_have_vk)
     set(_ico_vk_sources rhi_adapter.c rhi_bind_cache.c rhi_cache_seal.c rhi_driver_version.c rhi_pass_row.c rhi_tile_rule.c vk/vk_cmd.c vk/vk_device.c vk/vk_memory.c vk/vk_native.c
                         vk/vk_pipeline.c vk/vk_present_mode.c vk/vk_renderpass.c vk/vk_resource.c
-                        vk/vk_spirv_scan.c vk/vk_swapchain.c vk/vk_sync.c vk/vk_tsclock.c vk/vk_range.c
+                        vk/vk_spirv_scan.c vk/vk_swapchain.c ../../thor/render/thor_lower.c vk/vk_sync.c vk/vk_tsclock.c vk/vk_range.c
                         vk/vk_glass.c vk/vk_device_table.c vk/vk_drv_time.c vk/vk_dclock.c)
     if(ANDROID)
         # the window's surface through the loader in use (a

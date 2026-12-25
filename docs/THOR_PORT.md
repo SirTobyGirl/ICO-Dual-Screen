@@ -1,0 +1,94 @@
+# ICO Dual Screen: the AYN Thor port
+
+Fork of [ico-pc](https://github.com/nathanialf/ico-pc) at `9eb6a3864`. Our code is in `thor/`; the hooks in upstream's files are
+marked `THOR:`. App id `io.github.sirtobygirl.ico`, so it installs beside upstream's app.
+
+## What is there
+
+| Part | Where | State |
+| --- | --- | --- |
+| Panel on the lower screen: map, save states, settings, SELECT / PAUSE buttons | `thor/java/.../ThorPanelView`, `ThorMap`, `ThorRoom`, `Thor` | Runs on the Thor |
+| Reading the game | `thor/native/thor_live.c`, `thor_android.c` | Runs on the Thor |
+| Saving a state from the panel | `thor_android.c` | Not seen to work yet |
+| Stick lights, save folder, updater | `ThorLights`, `ThorSaveSync`, `ThorUpdater` | Compiled, not tried on the Thor |
+| Turnip, the open graphics driver, in the app | `thor/turnip`, `thor_driver.c`, `ThorDriver` | Compiled, not tried on the Thor |
+| The picture carried on to the lower screen | `thor/render/thor_view.c` (drawing), `thor_lower.c` (showing) | Drawing proven on the PC; showing not tried |
+| Lining the screens up | `AlignActivity`, `ThorFit` | Compiled |
+| Button prompts as caps in the handheld's colours | `thor/native/thor_buttons.c`, `ThorButtons` | Drawn on the PC, not seen in the game |
+| Own icon, name, manifest entries | `thor/res`, `thor/AndroidManifest.xml` | Compiled |
+| Fog distance: the fog's start and end 1.5 to 4 times as far | hook in `ZFog.c`, a row in the settings | Seen on the PC |
+| Two players over the internet | `thor/native/thor_lock*.c`, `ThorTogether`, `ThorLink` | Proven between two PC games; not on the Thor |
+| Others as ghosts | `thor/render/thor_ghosts.c`, `ThorGhosts` | Figures seen on the PC, client tried against a local server |
+| Server for both | `thor/server` (`PROTOCOL.md`) | Tests pass; set up nowhere |
+| Crash report, shared by the player only | `ThorCrash` | Compiled |
+| A small game while the disc is read in | `DemoWorld`, `DemoView` | Played by a test on the PC, seen there |
+
+## The picture on the lower screen
+
+The game's frame is recorded once and drawn from a list. For the lower screen a copy of that list is made whose projections look
+further down (`moveMatrix`: the window's y less `rows * w`), and it is drawn into textures of its own just before the top picture.
+Nothing of the game runs twice, and the top picture is the same byte for byte with the lower one on or off
+(`rd_replay_tool` with and without `ICO_THOR_LOWER=1`, four frames).
+
+- **Checked by overlap:** moved down 100 rows, the picture must equal rows 100 and on of the normal one. Real frames: 0.0 to 1.9 %
+  of the pixels differ, at most 0.7 % by more than 8 of 255 (the glow, which reads the whole picture). Test switch
+  `ICO_THOR_VIEW_Y=<rows>` of upstream's replay tool.
+- **What the game leaves out:** it does not draw boxes outside the picture. `thor_view_reach` (`GsBase.c`) moves the lower edge of
+  that test and of the shadows' clip box down while the lower picture is on; at 1 both are upstream's. Upstream's `gsb_cull`,
+  `rd_gsbase` and `shadow_clip` tests pass.
+- **Left out below:** menus, text, film bars (the film bars go from the top picture too while the lower one is on).
+- **Not looked at yet:** reflections (pool, puddle) keep their own camera; cost on the Thor.
+- **Showing it:** a second Vulkan swapchain, shown right after the top one by the same thread. It never waits: a picture that finds
+  no free image is dropped.
+
+## Speed
+
+Windmill, standing, Qualcomm's own driver, 1920x1080, no anti-aliasing: 59.8 to 59.9 pictures a second, 11 to 12.5 ms each, GPU at
+246 to 288 of 680 MHz. Not measured: walking, other rooms, Turnip, the lower picture.
+
+**Memory on Qualcomm's own driver:** every graphics pipeline keeps about 24 MB there (135 of them: 3.3 to 5 GB), until Android ends
+apps or the device hangs. That is upstream's issue 215. Turnip has no such cost by the pipeline count alone, so it is our default;
+this is still to be shown on the Thor. **Do not run long tests on the built-in driver:** one hung the Thor on 2026-12-25.
+
+## Playing together
+
+ICO has a two-player mode of its own: the second pad leads Yorda. Both devices run the whole game and send each other only what is
+pressed (`thor_lock.c`), so both must do exactly the same from the same moment on.
+
+1. The host's game goes to the pause menu by itself and saves into the spare state slot. That file and the host's memory card files
+   go over; both load the state. While the guest's game cannot load, as between two rooms, it goes on and tries again for a minute.
+2. From then on each tick waits for the other's pad. Pads are sent some ticks ahead, as many as the way takes (measured with eight
+   pings). Without the other's pad the game stands still, after half a minute it gives up.
+3. Every 32 ticks both compare a sum of the random numbers, the room and where everything is. Three differences running, and the host
+   sends its state again.
+4. The guest plays with a card folder of its own (`thor-together`); theirs is never touched. After the end they are back at the title.
+
+- **Why it holds:** two runs with the same presses leave the game's own data identical; only addresses and handle numbers differ.
+- **Seen on the PC:** pairs in rooms 9, 14, 18 (through the door to 10), 20, 22, 25, 27 and 28, with 0 to 70 ms on the way, another
+  language, another picture reach and fog on one side: no difference. The longest four ran 6800 ticks (nearly four minutes, 213 checks)
+  on random presses; two of them went through a game over, the host's save from the card, and back to the title. Four more had Shadows
+  about them all along. A press spoiled on purpose is noticed within 32 ticks and put right by one new state.
+- **Joining** was tried from play, from the title, from the opening and in a doorway.
+- **Limits:** a state fits only the same build on the same kind of device, so a PC and a Thor cannot play together. Save states and
+  settings are locked meanwhile.
+- **Not seen yet:** two Android devices, Yorda carried off by a Shadow, an hour of play.
+
+The page TOGETHER is only there in a build with a server: `-PthorServer=wss://...`; a debug build also reads `files/thor-server`.
+
+## Ghosts
+
+Off until the player turns on "Others as ghosts". Sends where Ico and Yorda are five times a second, to a server that passes it on to
+those in the same room; walks of earlier fill up a room with few players. The figures are dots of light added into the game's own list
+of effects (`dl_Swap`), hidden behind walls by the depth test. Outside the figures the picture is the same to the byte.
+Nobody is shown in scenes, menus or a game together.
+
+## Trying it on the PC
+
+`thor/tools/panel/look.sh OUTFOLDER ROOMDUMP` draws the lower screen's pages through stand-ins for Android's drawing.
+`ICO_THOR_GHOST=1` puts a test figure beside Ico. `ICO_THOR_LOCK=host:PORT` and `join:PORT` make two PC games play together;
+`thor/tools/lockstep.py` sits between them with a delay or a spoiled press, `together_peer.py` stands in for one of them.
+
+
+`rd_replay_tool` draws a frame dump; the game writes them unseen with `SDL_VIDEODRIVER=offscreen` and, in `ico-pc.ini`,
+`use_iso=1`, `ticks`, `dump_every`, `dump_from`, `dump_dir`, `start_stage`. `ICO_THOR_REACH=3.4` lets the PC game draw as far down
+as the Thor's.

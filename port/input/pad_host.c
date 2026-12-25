@@ -48,6 +48,7 @@
 #include "ico_rows.h" /* ico_free_movement */
 #include "input_record.h"
 #include "options.h"
+#include "../../thor/native/thor_lock.h" /* THOR: */
 
 #define PAD_STATE_DISCONNECTED 0 /* scePadStateDiscon */
 #define PAD_STATE_STABLE 6       /* scePadStateStable (pad.c's "STABLE") */
@@ -61,6 +62,8 @@
 #define PAD_ID_DIGITAL 4 /* 0x41 */
 #define PAD_ID_ANALOG 7  /* 0x73, DualShock */
 #define PAD_READ_SIZE 32 /* bytes scePadRead fills */
+
+ThorPadFrame thor_pad_frame; /* THOR: the pads of a game played together */
 
 static int s_live;
 static IcoVirtualPad s_vpad[ICO_INPUT_PLAYERS];
@@ -430,6 +433,13 @@ static void camera_next(int from, const IcoVirtualPad *v, unsigned int turned, c
 
 void ico_input_frame_for_port(int port, IcoPadFrame *out)
 {
+    if (thor_pad_frame != NULL && thor_pad_frame(port, out)) { /* THOR: */
+        if (port == 0) {
+            s_asPushed.turned = 0;
+            camera_next(2, NULL, 0u, out);
+        }
+        return;
+    }
     if (port == 0) {
         s_asPushed.turned = 0; /* a script's or a centred frame: nothing turned */
     }
@@ -503,6 +513,9 @@ static int connected(int port, int slot)
     if (slot != 0 || (unsigned int)port >= ICO_INPUT_PLAYERS) {
         return 0;
     }
+    if (thor_pad_frame != NULL && thor_pad_frame(port, NULL)) { /* THOR: */
+        return 1;
+    }
     if (port == 1 && ico_pad_script_port1()) {
         IcoPadFrame f;
 
@@ -513,6 +526,19 @@ static int connected(int port, int slot)
     }
     return (port == 0 && ico_pad_script_active()) ||
            (s_live && (port == 0 || (s_gamepad_mask & (1u << port)) != 0));
+}
+
+/* THOR: the ports' modes, which no save state holds: read (set < 0) or set;
+   bit 0 port 0 analog, bit 1 port 1 */
+int thor_pad_modes(int set)
+{
+    int port;
+
+    for (port = 0; set >= 0 && port < 2; port++) {
+        s_analog[port] = set >> port & 1;
+        s_press[port] = 0;
+    }
+    return (s_analog[0] != 0) | (s_analog[1] != 0) << 1;
 }
 
 int scePadInit(int a0)
@@ -643,6 +669,9 @@ int scePadRead(int port, int slot, void *data)
     unsigned int menu = (port == 0 || pad2) && script ? f.buttons
                         : pad2                        ? s_vpad[0].menu_buttons
                                                       : s_vpad[port].menu_buttons;
+    if (thor_pad_frame != NULL && thor_pad_frame(port, NULL)) { /* THOR: */
+        menu = f.buttons;
+    }
     if (port == 0) {
         pad2_port0(&f, &menu);
     }

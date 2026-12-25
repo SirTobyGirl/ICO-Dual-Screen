@@ -196,6 +196,8 @@ void dl_Clear(void)
 inline void dl_SetDLPriority(int pri);
 inline void dl_OpenDma(int id, const void *addr, int qwc);
 
+void (*thor_draw)(void); /* THOR: */
+
 void dl_Swap(void)
 {
     int i;
@@ -206,6 +208,9 @@ void dl_Swap(void)
     /* R2a: the kick.  rd replays lists 0..12 (11..12 with fbKeep, which
        starts the DMA at list 11) and presents; nothing is DMA'd. */
     gif_HostFlush();
+    if (thor_draw != 0 && !fbKeep) { /* THOR: others in the room */
+        thor_draw();
+    }
     rd_end_frame(fbKeep);
 #endif
     dl_SetDLPriority(0xC);

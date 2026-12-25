@@ -21,6 +21,7 @@
 #include "config.h"
 #include "cpu_place.h"
 #include "diag_host.h"
+#include "../../../thor/native/thor.h" /* THOR: */
 #include "gpu_driver.h"
 #include "host_android.h"
 #include "host_fs.h"
@@ -339,8 +340,9 @@ int ico_gpu_driver_android_supported(void)
 int ico_gpu_driver_android_start(void)
 {
     char hookDir[1024], driverDir[1200], tmpDir[1024];
-    const char *want = ico_config_get_string(KEY_DRIVER, "");
     const char *root = driver_root();
+    thor_driver_offer(root); /* THOR: the app's own Turnip, the first time */
+    const char *want = ico_config_get_string(KEY_DRIVER, "");
 
     rhi_set_vulkan_loader(NULL);
     s_trial = 0;

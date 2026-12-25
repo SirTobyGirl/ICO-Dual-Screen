@@ -93,6 +93,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "rd_try_rows.h" /* the rc bench's scale rows */
+#include "../../thor/render/thor_view.h" /* THOR: */
 #include "rd_internal.h"
 #include "rd_cpu_phase.h"   /* a release candidate's split of the begin */
 #include "rd_device_rows.h" /* rd__device_value */
@@ -2819,6 +2820,7 @@ void rd__present_record(RhiCommandList cl)
     RhiRect box;
     outputBox(s_outW, s_outH, &box);
     rd__note_present_box(s_outW, s_outH, &box); /* for the tests */
+    thor_view_record(cl, sourceCrop(disp, disp->tw)); /* THOR: the lower screen's part */
     memset(s_redDown, 0, sizeof(s_redDown));
     memset(s_redWin, 0, sizeof(s_redWin));
     s_redNoted = true;

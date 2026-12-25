@@ -61,6 +61,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../../thor/render/thor_view.h" /* THOR: */
 #include "rd_internal.h"
 #include "rd_hold.h"
 #include "rd_start_checks.h"
@@ -5117,6 +5118,7 @@ uint32_t rd__replay_owed(void)
 
 bool rd__replay_frame_here(const RdFrame *f, int keep, bool present)
 {
+    f = thor_view_before(f, keep, present); /* THOR: the lower screen's picture first */
     /* the first held picture of a run: made held first, then this one in
        full, and the two compared (rd_hold.c) */
     const bool selftest = rd__hold_selftest_due(f, keep, present);

@@ -173,13 +173,15 @@ android {
     ndkVersion = icoEnv['ICO_ANDROID_NDK_VERSION'] ?: '28.2.13676358'
 
     defaultConfig {
-        applicationId = 'com.defnf.icopc'
+        applicationId = 'io.github.sirtobygirl.ico' // THOR: installs beside upstream's app
         minSdk = 26
         targetSdk = 35
         versionCode = icoVersionCode
         versionName = icoAsan ? icoLabel + '-asan' : icoLabel
         // the rc-only tooling (IcoActivity.shareReport, AndroidManifest.xml's provider)
         buildConfigField 'boolean', 'RC_TOOLS', icoRcTools ? 'true' : 'false'
+        // THOR: -PthorServer=wss://... for playing together; without it the app has no such page
+        buildConfigField 'String', 'THOR_SERVER', "\"${project.findProperty('thorServer') ?: ''}\""
         manifestPlaceholders = [icoRcTools: icoRcTools ? 'true' : 'false']
         ndk {
             abiFilters 'arm64-v8a'
@@ -227,8 +229,17 @@ android {
     }
 
     sourceSets {
+        // THOR: our name and icon over upstream's (a build type's resources win)
+        debug.res.srcDirs += "${repoRoot}/thor/res"
+        release.res.srcDirs += "${repoRoot}/thor/res"
+        // THOR: our screens and permissions, added to upstream's manifest
+        debug.manifest.srcFile "${repoRoot}/thor/AndroidManifest.xml"
+        release.manifest.srcFile "${repoRoot}/thor/AndroidManifest.xml"
+        // THOR: -PthorTurnip=<folder> with thor-turnip.zip (thor/turnip/build.sh) puts the open graphics driver in the app
+        if (project.hasProperty('thorTurnip')) main.assets.srcDirs += project.property('thorTurnip')
         main {
             java.srcDirs += "${sdl3Dir}/java"
+            java.srcDirs += "${repoRoot}/thor/java" // THOR:
             jniLibs.srcDirs += "${sdl3Dir}/jniLibs"
             // issue 179's test build's self-restart (DiagRestart.java): its
             // folder in that variant alone, so no other build's dex changes

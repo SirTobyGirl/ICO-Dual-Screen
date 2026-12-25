@@ -38,6 +38,7 @@
 #include "touch_edit.h"
 #include "trigger_feel.h" /* the resistance step on a DualSense */
 #include "trigger_stages.h"
+#include "../../thor/native/thor.h" /* THOR: */
 #if defined(ICO_RC_TOOLS) && ICO_RC_TOOLS && defined(__ANDROID__)
 #include "remote_touch.h" /* the remote's fingers (ico_remote_finger_is) */
 #endif
@@ -1806,6 +1807,7 @@ void ico_input_sdl_update(void)
     }
     trigger_feel_update(); /* before send_rumble: its re-send follows a packet */
     ico_input_set_start_sources(start_src);
+    thor_pad_merge(&v); /* THOR: buttons on the lower screen */
     ico_input_set_vpad(&v);
     ico_input_set_vpad_for_port(1, &v2);
     send_rumble();

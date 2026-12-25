@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Laid over upstream's resources of the same names (android/app/build.gradle) -->
+<resources>
+    <string name="app_name">ICO Dual Screen</string>
+    <color name="thor_icon_ground">#18211E</color>
+</resources>
