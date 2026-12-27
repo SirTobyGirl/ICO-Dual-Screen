@@ -22,7 +22,7 @@ final class ThorConfig {
     static final String TAG = "IcoThor"; // for adb logcat
 
     /** The modes the game offers, a bit each, and the one a new player starts in (docs/THOR_PORT.md, "Modes"). */
-    static final int MODES = 1 << ThorFamily.QUALITY | 1 << ThorFamily.PERFORMANCE;
+    static final int MODES = 1 << ThorFamily.PERFORMANCE;
     static final int MODE = ThorFamily.PERFORMANCE;
 
     /** The folder of saves inside the app's files folder, and the names in it that are saves. */

@@ -16,7 +16,7 @@ marked `THOR:`. App id `io.github.sirtobygirl.ico`, so it installs beside upstre
 | Lining the screens up | `AlignActivity`, `ThorFit` | Compiled |
 | Button prompts as caps in the handheld's colours | `thor/native/thor_buttons.c`, `ThorButtons` | Drawn on the PC, not seen in the game |
 | Own icon, name, manifest entries | `thor/res`, `thor/AndroidManifest.xml` | Compiled |
-| Mode: Quality or Performance, the one choice about the picture | `thor_android.c` `use_mode`; fog hook in `ZFog.c` | Measured on the Thor, see Modes |
+| Mode: Performance alone, so no choice about the picture | `thor_android.c` `use_mode`; fog hook in `ZFog.c` | Measured on the Thor, see Modes |
 | Upstream's technical options hidden | `thor/native/thor_menu.h`, hooks in `port/ui/settings.c` | Seen in the PC game; upstream's menu tests pass |
 | Two players over the internet | `thor/native/thor_lock*.c`, `ThorTogether`, `ThorLink` | Proven between two PC games; not on the Thor |
 | Others as ghosts | `thor/render/thor_ghosts.c`, `ThorGhosts` | Figures seen on the PC, client tried against a local server |
@@ -52,7 +52,8 @@ Measured on the Thor on 2026-12-27 (Turnip, fan and performance mode as the user
 | Performance | 60 / 58 (once down to 40) | 60 / 60, the GPU at 81 / 92 % of what it can do |
 | Quality | 57 (once down to 39) / 60 | **43 / 42**, the GPU full |
 
-So nothing more fits into Performance with both screens drawn. Quality is for playing with the panel up. Battery saver is not offered until measured.
+So nothing more fits into Performance with both screens drawn. **Only Performance is offered** (the user's choice, 2026-12-27), so the Mode row does not show.
+Quality stays in the code: `ThorConfig.MODES` brings it back. Battery saver is not offered until measured.
 
 **No lock to the display (`vsync` off, mailbox: it does not tear).** With the lock the game stayed at 30 in most runs: upstream leaves out the pictures between
 the steps after a present that waited, the GPU's clock then stays at 401 MHz, and each probe comes late again. A cap of 120 reaches 64.

@@ -314,7 +314,11 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         else ghosts.stop();
     }
 
-    private int mode() { return Math.max(0, Math.min(ThorFamily.MODES.length - 1, prefs.getInt("mode", ThorConfig.MODE))); }
+    /** The player's choice, or this game's own where that mode is not offered (any more). */
+    private int mode() {
+        int chosen = prefs.getInt("mode", ThorConfig.MODE);
+        return chosen >= 0 && chosen < ThorFamily.MODES.length && (ThorConfig.MODES >> chosen & 1) != 0 ? chosen : ThorConfig.MODE;
+    }
 
     private void caps(int kind) {
         ThorButtons.set(prefs, kind);
