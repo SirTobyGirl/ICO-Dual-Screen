@@ -25,13 +25,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Keeps the game's saves (the folders in memcard/, BESCES-50760ico and the like: the same files as the PC build's
- * userdata/memcard) in step with a folder the user picks with Android's folder picker, such as one in Google Drive or a
+ * Keeps the game's saves (what ThorConfig.SAVES names in ThorConfig.SAVE_FOLDER: folders of files, or single files such as memory
+ * cards, the same as the PC build's) in step with a folder the user picks with Android's folder picker, such as one in Google Drive or a
  * Syncthing folder that the PC reads too. The game only ever touches its local copy.
  *
  * A file that changed on one side since the last sync is copied to the other. The files of one save belong together: where a
@@ -40,8 +39,7 @@ import org.json.JSONObject;
  */
 public final class ThorSaveSync {
     static final int REQUEST_PICK = 4711;
-    private static final String TAG = "IcoThor";
-    private static final Pattern SAVE = Pattern.compile("B[A-Z]{5}-\\d{5}\\w*");
+    private static final String TAG = ThorConfig.TAG;
     private static final long POLL_MS = 15000;
     private static final long QUIET_MS = 5000; // a save written less than this ago may still be being written
 
@@ -57,7 +55,7 @@ public final class ThorSaveSync {
 
     public ThorSaveSync(Activity activity, File runDir) {
         this.activity = activity;
-        this.saves = new File(runDir, "memcard");
+        this.saves = new File(runDir, ThorConfig.SAVE_FOLDER);
         this.state = new File(runDir, "save_sync_state.json");
         this.backups = new File(runDir, "save_sync_backups");
         this.prefs = activity.getSharedPreferences("save_sync", Activity.MODE_PRIVATE);
@@ -256,13 +254,15 @@ public final class ThorSaveSync {
             File[] list = new File(saves, dir).listFiles();
             if (list != null) for (File f : list) if (f.isFile()) paths.add(dir + "/" + f.getName());
         }
+        File[] single = saves.listFiles();
+        if (single != null) for (File f : single) if (f.isFile() && ThorConfig.SAVES.matcher(f.getName()).matches()) paths.add(f.getName());
         return paths;
     }
 
     private TreeSet<String> localSaves() {
         TreeSet<String> names = new TreeSet<>();
         File[] list = saves.listFiles();
-        if (list != null) for (File f : list) if (f.isDirectory() && SAVE.matcher(f.getName()).matches()) names.add(f.getName());
+        if (list != null) for (File f : list) if (f.isDirectory() && ThorConfig.SAVES.matcher(f.getName()).matches()) names.add(f.getName());
         return names;
     }
 
@@ -273,9 +273,17 @@ public final class ThorSaveSync {
         Map<String, Remote> top = list(tree, rootId);
         String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
         try {
+            TreeSet<String> files = new TreeSet<>();
+            for (String path : localPaths()) if (path.indexOf('/') < 0) files.add(path);
+            for (Map.Entry<String, Remote> e : top.entrySet())
+                if (!e.getValue().dir && ThorConfig.SAVES.matcher(e.getKey()).matches()) files.add(e.getKey());
+            for (String name : files) {
+                Boolean newer = localNewer("", java.util.List.of(name), top, map);
+                syncFile(tree, rootId, name, new File(saves, name), top.get(name), map, newer, counts, stamp);
+            }
             TreeSet<String> all = localSaves();
             for (Map.Entry<String, Remote> e : top.entrySet())
-                if (e.getValue().dir && SAVE.matcher(e.getKey()).matches()) all.add(e.getKey());
+                if (e.getValue().dir && ThorConfig.SAVES.matcher(e.getKey()).matches()) all.add(e.getKey());
             for (String dir : all) {
                 Remote remoteDir = top.get(dir);
                 File[] local = new File(saves, dir).listFiles();
@@ -307,9 +315,10 @@ public final class ThorSaveSync {
         boolean here = false, there = false;
         long hereAt = 0, thereAt = 0;
         for (String name : names) {
-            File f = new File(saves, dir + "/" + name);
+            String path = dir.isEmpty() ? name : dir + "/" + name;
+            File f = new File(saves, path);
             Remote r = remote.get(name);
-            long[] s = map.get(dir + "/" + name);
+            long[] s = map.get(path);
             if (f.isFile() && (s == null || s[0] != f.lastModified() || s[1] != f.length())) {
                 here = true;
                 hereAt = Math.max(hereAt, f.lastModified());

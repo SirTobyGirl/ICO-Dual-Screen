@@ -6,7 +6,7 @@ import android.content.SharedPreferences;
 /**
  * Where the lower screen lies under the top one, so that a picture across both runs straight on behind the hinge. All in parts of
  * the top screen's width. The Thor gives the same density for both its screens, so this cannot be asked of Android. The sizes here
- * were worked out from four photos of AlignActivity's picture on a Thor (docs/THOR_PORT.md, "Extended screen"); by the published
+ * were worked out from four photos of AlignActivity's picture on a Thor (thor/HINGE.md); by the published
  * sizes the lower screen is 75.1 mm wide. The player can move it by eye.
  */
 public final class ThorFit {

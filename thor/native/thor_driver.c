@@ -27,6 +27,7 @@ void thor_driver_offer(const char *root)
     const char *now;
     FILE *f;
 
+    thor_mode_first();
     if (root == NULL || access("/sys/class/kgsl/kgsl-3d0", F_OK) != 0) {
         return;
     }

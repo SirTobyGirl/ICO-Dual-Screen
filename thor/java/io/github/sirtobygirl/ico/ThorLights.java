@@ -12,13 +12,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * The Thor's stick lights, in the colours upstream gives a controller's light bar: white while Yorda's hand is held, dimmer when
- * she is only near, amber when she is not there, a red pulse when the Shadows carry her off, blue-white at the idol doors. The
- * player's own colours, brightness and on/off come from AYN's settings and are put back when the game is left; after a crash the marker file has them put back at the next start.
- * On a device without these lights nothing happens. Ported from Chronicle2-Dual-Screen.
+ * The Thor's stick lights, in the colour the game's side asks for (ThorLook.light). The player's own colours, brightness and
+ * on/off come from AYN's settings and are put back when the game is left; after a crash the marker file has them put back at
+ * the next start. On a device without these lights nothing happens.
  */
 public final class ThorLights {
-    private static final String TAG = "IcoThor";
+    private static final String TAG = ThorConfig.TAG;
     private static final String[] FILES = {"/sys/class/sn3112l/led/brightness", "/sys/class/sn3112r/led/brightness"};
 
     private final Context context;
@@ -98,7 +97,7 @@ public final class ThorLights {
     }
 
     public void show(ThorState state) {
-        int colour = state != null && state.playing ? state.light : -1;
+        int colour = state != null && state.playing() ? state.light : -1;
         if (colour == shown) return;
         shown = colour;
         if (colour < 0) {
@@ -131,7 +130,7 @@ public final class ThorLights {
         try (FileOutputStream out = new FileOutputStream(FILES[ring])) {
             out.write(text.getBytes(StandardCharsets.US_ASCII));
             written[ring] = text;
-            if (Log.isLoggable("IcoLights", Log.DEBUG)) Log.d("IcoLights", ring + " " + text);
+            if (Log.isLoggable("ThorLights", Log.DEBUG)) Log.d("ThorLights", ring + " " + text);
         } catch (IOException refused) {
             Log.w(TAG, "lights: ring " + ring + " did not take " + text);
         }

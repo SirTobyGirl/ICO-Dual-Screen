@@ -16,10 +16,10 @@ import android.widget.FrameLayout;
 /**
  * The second display of a dual-screen handheld (the AYN Thor's lower screen). While the activity is in the
  * foreground a Presentation sits on it with a plain Android view, which draws on Android's own render thread and never
- * holds up the game. Displays that come and go are followed. Ported from Chronicle2-Dual-Screen.
+ * holds up the game. Displays that come and go are followed.
  */
 public final class ThorSecondScreen implements DisplayManager.DisplayListener {
-    private static final String TAG = "IcoScreen2";
+    private static final String TAG = ThorConfig.TAG;
 
     /** Whatever fills the lower screen. All calls come on the UI thread. */
     public interface Panel {

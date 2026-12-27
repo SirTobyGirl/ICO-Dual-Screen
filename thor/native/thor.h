@@ -22,6 +22,8 @@ void thor_pad_merge(struct IcoVirtualPad *v);
 extern float thor_view_reach;
 /* ZFog.c: how many times as far away the fog lies */
 extern float thor_fog_distance;
+/* before the first picture: a new player's mode, so that nothing is prepared twice */
+void thor_mode_first(void);
 /* gpu_driver_android.c, before the driver is chosen; root is its folder */
 void thor_driver_offer(const char *root);
 #ifdef __cplusplus

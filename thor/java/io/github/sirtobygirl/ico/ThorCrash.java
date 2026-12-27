@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.util.Log;
-import com.defnf.icopc.BuildConfig;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
@@ -20,7 +19,7 @@ import java.util.Locale;
 
 /**
  * How the game last ended. A crash is written down on the device, with the end of the game's log, and only leaves it by the
- * player's own share. Upstream's own report page is in its test builds alone.
+ * player's own share.
  */
 final class ThorCrash {
     private static final int LOG_TAIL = 24 * 1024;
@@ -40,15 +39,15 @@ final class ThorCrash {
             prefs.edit().putLong("last-end", end.getTimestamp()).apply();
             String reason = reason(end);
             if (reason == null) return;
-            String text = "ICO Dual Screen " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n" + Build.MANUFACTURER + " "
+            String text = ThorConfig.NAME + " " + ThorConfig.version(activity) + "\n" + Build.MANUFACTURER + " "
                     + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n"
                     + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date(end.getTimestamp())) + "\n" + reason + ", status "
                     + end.getStatus() + ": " + end.getDescription() + "\nmemory " + end.getPss() / 1024 + " MB\n\n--- end of the game's log ---\n"
-                    + tail(new File(files, "logs/ico-pc.log"));
+                    + tail(new File(files, ThorConfig.LOG));
             Files.write(report.toPath(), text.getBytes(StandardCharsets.UTF_8));
-            Log.i("IcoThor", "the game ended: " + reason);
+            Log.i(ThorConfig.TAG, "the game ended: " + reason);
         } catch (IOException | RuntimeException error) {
-            Log.w("IcoThor", "crash report", error);
+            Log.w(ThorConfig.TAG, "crash report", error);
         }
     }
 
@@ -82,11 +81,11 @@ final class ThorCrash {
     void share() {
         if (!report.isFile()) return;
         try {
-            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "ICO Dual Screen crash report")
+            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, ThorConfig.NAME + " crash report")
                     .putExtra(Intent.EXTRA_TEXT, new String(Files.readAllBytes(report.toPath()), StandardCharsets.UTF_8));
             activity.startActivity(Intent.createChooser(send, "Share the report"));
         } catch (IOException | RuntimeException error) {
-            Log.w("IcoThor", "crash report", error);
+            Log.w(ThorConfig.TAG, "crash report", error);
         }
     }
 }

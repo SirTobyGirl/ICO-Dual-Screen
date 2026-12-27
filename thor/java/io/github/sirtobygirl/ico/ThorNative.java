@@ -2,7 +2,7 @@ package io.github.sirtobygirl.ico;
 
 /** thor/native/thor_android.c, inside libmain.so. All may be called from any thread once that is loaded. */
 final class ThorNative {
-    static final int SETTING = 1, STATE_SAVE = 2, STATE_LOAD = 3;
+    static final int STATE_SAVE = 1, STATE_LOAD = 2;
 
     private ThorNative() {}
 
@@ -17,16 +17,14 @@ final class ThorNative {
     static native float[] place(int stage);
     /** Development: the game's names for the kinds of things. */
     static native String kinds();
-    /** Name, tab, value of each setting, a line each. */
-    static native String settings();
     /** The four save states, a line each. */
     static native String states();
     /** Something for the game's thread to do between two frames. */
     static native void ask(int what, int a, int b);
     /** The pad buttons held on the lower screen. */
     static native void buttons(int held);
-    /** How many times as far away the fog lies; 1: each room's own. */
-    static native void fogDistance(float times);
+    /** One of ThorFamily.MODES. */
+    static native void mode(int mode);
     /** The caps of the button prompts: ThorButtons.WORDS. */
     static native void buttonCaps(int kind);
     /** The figures of others in the room (thor/render/thor_ghosts.h), twelve numbers each. */

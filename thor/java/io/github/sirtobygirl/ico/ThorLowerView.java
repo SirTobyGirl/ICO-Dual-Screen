@@ -14,7 +14,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Everything on the lower screen: the panel during play, and outside play the surface in which the game continues the top
- * screen's picture. A touch there brings the panel up for a while. During a movie it is black.
+ * screen's picture. A touch there brings the panel up for a while; a tap on a tab keeps it, one on the open tab puts it away. During a
+ * movie it is black.
  */
 @SuppressLint("ViewConstructor")
 public final class ThorLowerView extends FrameLayout implements SurfaceHolder.Callback {
@@ -31,6 +32,7 @@ public final class ThorLowerView extends FrameLayout implements SurfaceHolder.Ca
     private final BooleanSupplier busy;
     private int mode = PANEL;
     private long peekUntil;
+    private boolean kept;
 
     /** While "busy" says so, the panel stays up: the player is typing, or reading a code out. */
     public ThorLowerView(Context context, View panel, BooleanSupplier busy, Target target) {
@@ -54,6 +56,20 @@ public final class ThorLowerView extends FrameLayout implements SurfaceHolder.Ca
     /** What the screen is for; called with every look at the game. */
     public void show(int mode) {
         this.mode = mode;
+        if (mode == PANEL) kept = false;
+        arrange();
+    }
+
+    /** Puts the panel away at once, where the picture is there to take its place. */
+    public void hide() {
+        kept = false;
+        peekUntil = 0;
+        arrange();
+    }
+
+    /** The panel stays up until it is put away. */
+    public void keep() {
+        kept = mode != PANEL;
         arrange();
     }
 
@@ -61,7 +77,7 @@ public final class ThorLowerView extends FrameLayout implements SurfaceHolder.Ca
     public boolean pictureUp() { return mode == EXTENDED && panel.getVisibility() != VISIBLE; }
 
     private void arrange() {
-        boolean panelUp = mode == PANEL || SystemClock.uptimeMillis() < peekUntil || panel.getVisibility() == VISIBLE && busy.getAsBoolean();
+        boolean panelUp = mode == PANEL || kept || SystemClock.uptimeMillis() < peekUntil || panel.getVisibility() == VISIBLE && busy.getAsBoolean();
         set(panel, panelUp);
         set(cover, mode == BLACK && !panelUp);
     }
@@ -74,7 +90,8 @@ public final class ThorLowerView extends FrameLayout implements SurfaceHolder.Ca
     @Override public boolean onInterceptTouchEvent(MotionEvent event) {
         if (mode == PANEL) return false;
         boolean hidden = panel.getVisibility() != VISIBLE;
-        peekUntil = SystemClock.uptimeMillis() + PEEK_MS;
+        // The rest of a touch lengthens the look, but not after it put the panel away.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN || peekUntil != 0) peekUntil = SystemClock.uptimeMillis() + PEEK_MS;
         arrange();
         return hidden; // the touch that brings the panel up does nothing else
     }

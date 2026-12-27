@@ -2092,8 +2092,13 @@ static int isGameOpt(int opt)
            opt == UI_OPT_FILM_EFFECT || opt == UI_OPT_PLAYERS;
 }
 
+#include "../../thor/native/thor_menu.h" /* THOR: */
+
 static int optShown(int opt, int link)
 {
+    if (thor_option_hidden(opt, link, !onTitle())) { /* THOR: behind the scenes */
+        return 0;
+    }
     if (ui__diff_opt(opt)) {
         return ui__diff_shown(opt);
     }
@@ -3117,7 +3122,7 @@ static int rowY(int i)
 static void addVersion(Page *pg)
 {
     pg->version = -1;
-    if (s_version[0] == '\0') {
+    if (s_version[0] == '\0' || thor_only_game()) { /* THOR: ours is in the lower screen's settings */
         return;
     }
     pg->version = ui_settings_add_row(VERSION_X, VERSION_Y, VERSION_W, VERSION_H, 0, -1, 0,

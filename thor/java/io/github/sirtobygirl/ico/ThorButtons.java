@@ -12,9 +12,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.function.IntConsumer;
 
-/** Which caps the handheld's A, B, X and Y have, so that the game's button prompts look like them (thor/native/thor_buttons.c). */
+/** Which caps the handheld's A, B, X and Y have, so that the game's button prompts look like them. */
 public final class ThorButtons {
-    public static final String[] WORDS = {"As upstream", "White", "Black", "Coloured"};
+    public static final String[] WORDS = {"As the game has them", "White", "Black", "Coloured"};
     private static final String KEY = "buttons";
     private static final int COLOURED = 3;
 
@@ -43,6 +43,26 @@ public final class ThorButtons {
             option.addView(words(context, WORDS[kind], 18, 0xffe8dcc0));
             option.setOnClickListener(view -> answer.accept(choice));
             row.addView(option, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        return page;
+    }
+
+    /** Said once, before anything is sent: what being online shows of the player. Yes comes first; after that nothing online asks again. */
+    @SuppressLint("ClickableViewAccessibility")
+    public static View online(Context context, java.util.function.Consumer<Boolean> answer) {
+        LinearLayout page = new LinearLayout(context);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setGravity(Gravity.CENTER);
+        page.setBackgroundColor(0xf0141618);
+        page.setOnTouchListener((view, event) -> true);
+        page.addView(words(context, "You are not alone here", 24, 0xffe8dcc0));
+        page.addView(words(context, "Others who play appear as ghosts, and you appear to them:\nwhere you walk, under a made-up name. Nothing else is shared.", 16, 0xffa8a090));
+        for (boolean yes : new boolean[] {true, false}) {
+            TextView button = words(context, yes ? "PLAY ONLINE" : "NOT NOW", 20, yes ? 0xffe8dcc0 : 0xffa8a090);
+            int room = Math.round(18 * context.getResources().getDisplayMetrics().density);
+            button.setPadding(room, room, room, room);
+            button.setOnClickListener(view -> answer.accept(yes));
+            page.addView(button, new LinearLayout.LayoutParams(-1, -2));
         }
         return page;
     }

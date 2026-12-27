@@ -11,7 +11,6 @@ import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.Typeface;
 import android.text.format.DateUtils;
 import android.view.MotionEvent;
 import android.view.View;
@@ -44,6 +43,10 @@ public final class ThorPanelView extends View {
         String server();
         /** Others in this room. */
         ThorGhosts ghosts();
+        /** Whether a picture can take the panel's place, and doing so; or the panel is to stay, where a touch only brought it up. */
+        boolean canHide();
+        void hide();
+        void keep();
         /** A line for the foot of the settings page. */
         String about();
     }
@@ -55,15 +58,17 @@ public final class ThorPanelView extends View {
         void step(int direction);
         /** A row to press instead of one to change. */
         default boolean action() { return false; }
+        /** Left out of the page when it has nothing to say. */
+        default boolean there() { return true; }
     }
 
     public static final int R2 = 0x0002, R1 = 0x0008, START = 0x0800, SELECT = 0x0100;
 
-    private static final int BLACK = 0xff000000, CELL = 0xff0d0f0e, EDGE = 0xff353b37, STONE = 0xffcfc8b6, PALE = 0xffeeeae0,
-            DIM = 0xff868a82, RED = 0xffc8452f, MIST = 0xff9fb5ab;
+    private static final int BLACK = ThorTheme.BACK, CELL = ThorTheme.CELL, EDGE = ThorTheme.EDGE, STONE = ThorTheme.ACCENT, PALE = ThorTheme.TEXT,
+            DIM = ThorTheme.DIM, OFF = ThorTheme.OFF, RED = ThorTheme.WARN;
     private static final float W = 1240, H = 1080, TOP = 128, FOOT = 962, ACTIONS = 812;
     private static final int MAP = 0, STATES = 1, TOGETHER = 2, SETTINGS = 3;
-    private static final String[] TABS = {"CASTLE", "SAVE STATES", "TOGETHER", "SETTINGS"};
+    private static final String[] TABS = {"MAP", "SAVE STATES", "CO-OP", "SETTINGS"};
     private static final int ROWS = 8;
     // The game's own numbers for its things.
     private static final int SHADOW = 4, TORCH = 10, WEAPON = 14, COUCH = 16, CRATE = 17, BOMB = 19, CHAIN = 21, LEVER = 22,
@@ -76,7 +81,6 @@ public final class ThorPanelView extends View {
     private final Path path = new Path();
     private final Matrix turn = new Matrix();
     private final RectF box = new RectF();
-    private final Typeface serif = Typeface.create("serif", Typeface.NORMAL);
     private final List<Spot> spots = new ArrayList<>();
     private final Spot[] held = new Spot[32];
     private final Map<String, Bitmap> pictures = new HashMap<>();
@@ -101,7 +105,7 @@ public final class ThorPanelView extends View {
     /** A new look at the game. Draws only when something on the page moved. */
     public void show(ThorState next, String roomName) {
         boolean same = state != null && state.playing == next.playing && state.girl == next.girl && state.weapon == next.weapon
-                && state.stage == next.stage && state.seconds == next.seconds && state.shadows == next.shadows
+                && state.stage == next.stage && state.seconds == next.seconds && state.shadows == next.shadows && state.paused == next.paused
                 && (page != MAP || Math.abs(state.x - next.x) + Math.abs(state.z - next.z) < 1 && Math.abs(state.girlX - next.girlX)
                         + Math.abs(state.girlZ - next.girlZ) < 1 && Math.abs(state.faceX - next.faceX) < .01f && next.shadows == 0 && game.ghosts().others().isEmpty());
         String now = page == TOGETHER ? togetherWords() : "";
@@ -157,7 +161,7 @@ public final class ThorPanelView extends View {
             drawTogether(canvas);
         } else if (state == null || !state.playing) {
             paint.setLetterSpacing(.5f);
-            text(canvas, "ICO", W / 2 + 14, 540, 84, 0xff5b625c, Paint.Align.CENTER);
+            text(canvas, "ICO", W / 2 + 14, 540, 84, OFF, Paint.Align.CENTER);
             paint.setLetterSpacing(0);
         } else {
             drawMap(canvas);
@@ -228,8 +232,9 @@ public final class ThorPanelView extends View {
             float x = mapX(here, other.x, other.z), y = mapY(here, other.x, other.z);
             if (other.girl) dot(canvas, mapX(here, other.girlX, other.girlZ), mapY(here, other.girlX, other.girlZ), 6, other.here ? 0xb0ffffff : 0x60ffffff);
             dot(canvas, x, y, 11, other.here ? 0xd07fb4e0 : 0x707fb4e0);
-            paint.setTypeface(serif);
+            paint.setTypeface(ThorTheme.FACE);
             paint.setTextSize(24);
+            paint.setTextScaleX(ThorTheme.SLIM);
             float wide = paint.measureText(other.name) + 20;
             fill(canvas, x - wide / 2, y - 48, wide, 32, 8, 0xb0000000);
             text(canvas, other.name, x, y - 24, 24, other.here ? 0xffa9cdea : 0xb0a9cdea, Paint.Align.CENTER);
@@ -411,14 +416,18 @@ public final class ThorPanelView extends View {
 
     private void drawSettings(Canvas canvas) {
         text(canvas, "SETTINGS", 40, 78, 40, STONE, Paint.Align.LEFT);
-        List<Setting> rows = game.settings();
+        List<Setting> rows = new ArrayList<>();
+        for (Setting row : game.settings()) if (row.there()) rows.add(row);
+        rows = ThorFamily.sorted(rows);
         int last = Math.max(0, rows.size() - ROWS);
         settingsTop = Math.min(settingsTop, last);
         for (int i = 0; i < Math.min(ROWS, rows.size()); i++) {
             Setting row = rows.get(settingsTop + i);
             float y = 112 + i * 98;
             fill(canvas, 30, y, 1080, 88, 10, CELL);
-            text(canvas, row.name(), 60, y + 56, 32, PALE, Paint.Align.LEFT);
+            String help = ThorFamily.help(row.name());
+            text(canvas, row.name(), 60, y + (help.isEmpty() ? 56 : 42), 34, PALE, Paint.Align.LEFT);
+            if (!help.isEmpty()) left(canvas, help, 60, y + 73, 23, 540, DIM);
             if (row.action()) {
                 button(canvas, 620, y + 6, 480, 76, row.value(), false, () -> step(row, 1), null);
                 continue;
@@ -451,11 +460,11 @@ public final class ThorPanelView extends View {
                 }
                 if (now.step() == ThorTogether.Step.FAILED) fit(canvas, now.trouble(), W / 2, 190, 36, 1160, RED);
                 boolean here = state != null && state.playing;
-                button(canvas, 170, 270, 900, 150, "HOST: YOU ARE ICO", !here, () -> {
+                button(canvas, 170, 270, 900, 150, "HOST A GAME: YOU ARE ICO", !here, () -> {
                     now.host(game.server());
                     invalidate();
                 }, null);
-                button(canvas, 170, 450, 900, 150, "JOIN: YOU ARE YORDA", false, () -> {
+                button(canvas, 170, 450, 900, 150, "JOIN A GAME: YOU ARE YORDA", false, () -> {
                     typed = "";
                     invalidate();
                 }, null);
@@ -518,9 +527,17 @@ public final class ThorPanelView extends View {
         for (int tab = 0; tab < TABS.length; tab++) {
             if (tab == TOGETHER && !online) continue;
             int to = tab;
+            boolean hides = page == tab && game.canHide();
             if (page == tab) fill(canvas, x + 50, FOOT + 4, width - 100, 4, 2, STONE);
-            text(canvas, TABS[tab], x + width / 2, FOOT + 74, 34, page == tab ? STONE : DIM, Paint.Align.CENTER);
-            spots.add(new Spot(new RectF(x, FOOT, x + width, H), () -> page(to), null));
+            text(canvas, hides ? "HIDE" : TABS[tab], x + width / 2, FOOT + 74, 34, page == tab ? STONE : DIM, Paint.Align.CENTER);
+            spots.add(new Spot(new RectF(x, FOOT, x + width, H), () -> {
+                if (hides) {
+                    game.hide();
+                    return;
+                }
+                game.keep(); // a tab that is asked for stays up
+                page(to);
+            }, null));
             x += width;
         }
     }
@@ -536,9 +553,9 @@ public final class ThorPanelView extends View {
         RectF area = new RectF(x, y, x + w, y + h);
         boolean pressed = false;
         for (Spot spot : held) pressed |= spot != null && spot.area.equals(area);
-        fill(canvas, x, y, w, h, 12, pressed ? 0xff2c3530 : 0xf00d0f0e);
-        line(canvas, x, y, w, h, 12, pressed ? STONE : EDGE);
-        fit(canvas, name, x + w / 2, y + h / 2 + 11, name.length() < 3 ? 38 : 28, w - 20, off ? EDGE : PALE);
+        fill(canvas, x, y, w, h, ThorTheme.ROUND, pressed ? ThorTheme.PRESSED : 0xf0000000 | CELL & 0xffffff);
+        line(canvas, x, y, w, h, ThorTheme.ROUND, pressed ? STONE : EDGE);
+        fit(canvas, name, x + w / 2, y + h / 2 + 11, name.length() < 3 ? 38 : 28, w - 20, off ? OFF : PALE);
         if (!off) spots.add(new Spot(area, down, up));
     }
 
@@ -572,18 +589,28 @@ public final class ThorPanelView extends View {
 
     private void text(Canvas canvas, String words, float x, float y, float size, int colour, Paint.Align align) {
         paint.setStyle(Paint.Style.FILL);
-        paint.setTypeface(serif);
+        paint.setTypeface(ThorTheme.FACE);
         paint.setTextSize(size);
+        paint.setTextScaleX(ThorTheme.SLIM);
         paint.setTextAlign(align);
         paint.setColor(colour);
         canvas.drawText(words, x, y, paint);
     }
 
     private void fit(Canvas canvas, String words, float x, float y, float size, float width, int colour) {
-        paint.setTypeface(serif);
+        paint.setTypeface(ThorTheme.FACE);
         paint.setTextSize(size);
+        paint.setTextScaleX(ThorTheme.SLIM);
         float needs = paint.measureText(words);
         text(canvas, words, x, y, needs > width ? size * width / needs : size, colour, Paint.Align.CENTER);
+    }
+
+    private void left(Canvas canvas, String words, float x, float y, float size, float width, int colour) {
+        paint.setTypeface(ThorTheme.FACE);
+        paint.setTextSize(size);
+        paint.setTextScaleX(ThorTheme.SLIM);
+        float needs = paint.measureText(words);
+        text(canvas, words, x, y, needs > width ? size * width / needs : size, colour, Paint.Align.LEFT);
     }
 
     // ---- Touch

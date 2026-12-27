@@ -1,11 +1,13 @@
 package io.github.sirtobygirl.ico;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
@@ -21,14 +23,16 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.concurrent.SynchronousQueue;
 import java.util.function.BooleanSupplier;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
  * Keeps the APK up to date from the GitHub releases of this fork. On start it asks for the latest release; when its
- * build number (the tag, thor-build-N, N being the versionCode) is newer than the installed one it downloads the APK
- * in the background, checks that it is this app signed with the same key, and installs it.
+ * build number (the tag, thor-build-N, N being the versionCode) is newer than the installed one it asks the player,
+ * showing the release's "What's new:" lines, then downloads the APK, checks that it is this app signed with the same key, and installs it.
+ * A version the player skips is not offered again.
  *
  * Installing closes the app (Android 13 does not let it reopen itself from the background), so it only happens before play has started (the title screen); if the player has already
  * started, the download waits in files/updates/ and is installed the next time the app starts. The first update
@@ -37,10 +41,10 @@ import org.json.JSONObject;
  * Off when files/no-auto-update exists; a debug build never starts it.
  */
 public final class ThorUpdater {
-    private static final String TAG = "IcoThor";
-    private static final String LATEST = "https://api.github.com/repos/SirTobyGirl/ICO-Dual-Screen/releases/latest";
+    private static final String TAG = ThorConfig.TAG;
+    private static final String LATEST = "https://api.github.com/repos/" + ThorConfig.REPO + "/releases/latest";
     private static final String TAG_PREFIX = "thor-build-";
-    private static final String ACTION_STATUS = "io.github.sirtobygirl.ico.UPDATE_STATUS";
+    private static final String ACTION_STATUS = "thor.UPDATE_STATUS";
 
     private final Activity activity;
     private final File dir;
@@ -85,6 +89,7 @@ public final class ThorUpdater {
                 Log.w(TAG, "updater: release " + latest + " carries no APK");
                 return;
             }
+            if (!wanted(latest, whatsNew(release.optString("body")))) return;
             toast("Downloading update (build " + latest + ")");
             File apk = download(url, latest);
             if (apk == null || !matches(apk, latest)) return;
@@ -100,6 +105,32 @@ public final class ThorUpdater {
         } catch (Exception e) {
             Log.w(TAG, "updater: " + e);
         }
+    }
+
+    /** Asks once for each release; waits for the answer on the updater's own thread. */
+    private boolean wanted(long build, String news) throws InterruptedException {
+        SharedPreferences prefs = activity.getSharedPreferences("thor-settings", Context.MODE_PRIVATE);
+        if (prefs.getLong("update-skipped", 0) >= build || !idle.getAsBoolean()) return false;
+        SynchronousQueue<Boolean> answer = new SynchronousQueue<>();
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing()) return;
+            new AlertDialog.Builder(activity).setTitle("Update available: build " + build).setMessage(news).setCancelable(false)
+                    .setPositiveButton("Install", (dialog, which) -> answer.offer(true))
+                    .setNegativeButton("Skip", (dialog, which) -> {
+                        prefs.edit().putLong("update-skipped", build).apply();
+                        answer.offer(false);
+                    }).show();
+        });
+        return answer.take();
+    }
+
+    /** The player's part of the release notes: from "What's new:" to the next empty line. */
+    static String whatsNew(String body) {
+        int from = body.indexOf("What's new:");
+        if (from < 0) return "A new version is ready.";
+        String rest = body.substring(from).replace("\r", "");
+        int end = rest.indexOf("\n\n");
+        return (end < 0 ? rest : rest.substring(0, end)).trim();
     }
 
     private long installedVersion() throws PackageManager.NameNotFoundException {
@@ -120,7 +151,7 @@ public final class ThorUpdater {
         connection.setConnectTimeout(8000);
         connection.setReadTimeout(8000);
         connection.setRequestProperty("Accept", "application/vnd.github+json");
-        connection.setRequestProperty("User-Agent", "IcoDualScreen-Updater");
+        connection.setRequestProperty("User-Agent", "ThorDualScreen-Updater");
         try {
             if (connection.getResponseCode() != 200) {
                 Log.i(TAG, "updater: release check answered " + connection.getResponseCode());
@@ -153,7 +184,7 @@ public final class ThorUpdater {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(15000);
         connection.setReadTimeout(30000);
-        connection.setRequestProperty("User-Agent", "IcoDualScreen-Updater");
+        connection.setRequestProperty("User-Agent", "ThorDualScreen-Updater");
         connection.setInstanceFollowRedirects(true);
         try {
             if (connection.getResponseCode() != 200) {

@@ -16,12 +16,38 @@ marked `THOR:`. App id `io.github.sirtobygirl.ico`, so it installs beside upstre
 | Lining the screens up | `AlignActivity`, `ThorFit` | Compiled |
 | Button prompts as caps in the handheld's colours | `thor/native/thor_buttons.c`, `ThorButtons` | Drawn on the PC, not seen in the game |
 | Own icon, name, manifest entries | `thor/res`, `thor/AndroidManifest.xml` | Compiled |
-| Fog distance: the fog's start and end 1.5 to 4 times as far | hook in `ZFog.c`, a row in the settings | Seen on the PC |
+| Mode: Quality or Performance, the one choice about the picture | `thor_android.c` `use_mode`; fog hook in `ZFog.c` | Compiled, not measured |
+| Upstream's technical options hidden | `thor/native/thor_menu.h`, hooks in `port/ui/settings.c` | Seen in the PC game; upstream's menu tests pass |
 | Two players over the internet | `thor/native/thor_lock*.c`, `ThorTogether`, `ThorLink` | Proven between two PC games; not on the Thor |
 | Others as ghosts | `thor/render/thor_ghosts.c`, `ThorGhosts` | Figures seen on the PC, client tried against a local server |
 | Server for both | `thor/server` (`PROTOCOL.md`) | Tests pass; set up nowhere |
 | Crash report, shared by the player only | `ThorCrash` | Compiled |
 | A small game while the disc is read in | `DemoWorld`, `DemoView` | Played by a test on the PC, seen there |
+
+## The family standard
+
+Follows `~/DEV/Thor-Template` (PRINCIPLES.md, FAMILY.md) since 2026-12-27. `ThorSaveSync`, `ThorLights`, `ThorCrash`, `ThorSecondScreen`, `ThorLowerView`,
+`AlignActivity`, `ThorLink`, `ThorDriver`, `ThorUpdater`, `ThorFamily`, `ThorButtons` and `ThorFit` are the template's, copied with only the package name
+changed: change them there first. This game's own names are in `ThorConfig`, its look in `ThorTheme` (the game's menus: white, slate, slim letters, hardly a box).
+
+- **Tabs:** MAP, SAVE STATES, CO-OP (only with a server), SETTINGS. The open one reads HIDE and puts the panel away at once.
+- **Settings:** the family's rows, order and help lines. Auto updates and Feedback wait for a repository (`ThorConfig.RELEASED`).
+- **Asked once, never during play:** which buttons, and, with a server, being online.
+- **Only the game:** upstream's Display, Effects, Graphics, Graphics driver, Touch screen and Developer pages, its version number and the rows for
+  packs, dumps and reports are hidden, not removed. Picture keeps the PS2's own Brightness. `ICO_THOR_MENU=1` shows it so on the PC.
+- **Still upstream's:** the disc question at the first start, its start-up screen (the title's letters and a thin bar), the achievement pop-ups.
+
+## Modes
+
+| | Quality | Performance (a new player's) |
+|---|---|---|
+| Picture | 1920 x 1080 at 16:9, 60 a second, anisotropic textures, all the game's effects | The same |
+| Anti-aliasing | MSAA 4x | Off |
+| Fog | 1.5 times as far | The game's own |
+
+**Not measured yet.** Performance is near what held 59.8 in the windmill (see Speed), then without the lower picture. If Quality holds 60 with both screens drawn
+in heavy rooms, make it the only one and the row goes; if it does not come near, lower it. Battery saver is not offered until measured.
+"Analogue stick fix" and "East Reflector door fix" are always on: Ico runs wherever the stick points, and no door sends the two straight back.
 
 ## The picture on the lower screen
 
@@ -73,11 +99,11 @@ pressed (`thor_lock.c`), so both must do exactly the same from the same moment o
   settings are locked meanwhile.
 - **Not seen yet:** two Android devices, Yorda carried off by a Shadow, an hour of play.
 
-The page TOGETHER is only there in a build with a server: `-PthorServer=wss://...`; a debug build also reads `files/thor-server`.
+The page CO-OP is only there in a build with a server: `-PthorServer=wss://...`; a debug build also reads `files/thor-server`.
 
 ## Ghosts
 
-Off until the player turns on "Others as ghosts". Sends where Ico and Yorda are five times a second, to a server that passes it on to
+Off until the player answers PLAY ONLINE, or turns "Online" on. Sends where Ico and Yorda are five times a second, to a server that passes it on to
 those in the same room; walks of earlier fill up a room with few players. The figures are dots of light added into the game's own list
 of effects (`dl_Swap`), hidden behind walls by the depth test. Outside the figures the picture is the same to the byte.
 Nobody is shown in scenes, menus or a game together.

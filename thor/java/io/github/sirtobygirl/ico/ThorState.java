@@ -10,6 +10,8 @@ public final class ThorState {
     public final int tick, stage, girl, weapon, seconds, plan, light, shadows;
     public final float x, y, z, faceX, faceZ, cameraX, cameraZ, girlX, girlY, girlZ;
 
+    boolean playing() { return playing; } // as the template's
+
     public ThorState(float[] v) {
         tick = (int) v[0];
         playing = v[1] != 0;

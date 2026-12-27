@@ -19,10 +19,10 @@ import javax.net.ssl.SSLSocketFactory;
 
 /**
  * One WebSocket to our server (thor/server/PROTOCOL.md), over TLS; without it only to this device, for tests. Reading and
- * writing block: each belongs on a thread of its own. Carried over from Chronicle2-Dual-Screen (the same author).
+ * writing block: each belongs on a thread of its own.
  */
 final class ThorLink implements AutoCloseable {
-    static final String TAG = "IcoThor";
+    static final String TAG = ThorConfig.TAG;
     private static final int LARGEST = 1 << 17, SILENT_MS = 60000;
     private static final SecureRandom random = new SecureRandom();
 
@@ -72,7 +72,7 @@ final class ThorLink implements AutoCloseable {
         random.nextBytes(nonce);
         String key = Base64.encodeToString(nonce, Base64.NO_WRAP);
         out.write(("GET " + uri.getRawPath() + " HTTP/1.1\r\nHost: " + uri.getHost() + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                + "Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\nUser-Agent: ico-dual-screen\r\n\r\n")
+                + "Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\nUser-Agent: thor-dual-screen\r\n\r\n")
                 .getBytes(StandardCharsets.US_ASCII));
         StringBuilder head = new StringBuilder();
         while (head.length() < 4 || head.lastIndexOf("\r\n\r\n") != head.length() - 4) {

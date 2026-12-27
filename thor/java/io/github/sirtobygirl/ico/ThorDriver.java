@@ -10,7 +10,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
-/** Hands the app's own Turnip package to thor/native/thor_driver.c, once after each install that brings one. */
+/** Unpacks the app's own Turnip package to files/thor-turnip.zip, once after each install that brings one. The game's side loads it. */
 final class ThorDriver {
     private ThorDriver() {}
 
@@ -27,7 +27,7 @@ final class ThorDriver {
             if (!part.renameTo(new File(context.getFilesDir(), "thor-turnip.zip"))) throw new IOException("rename");
             prefs.edit().putLong("turnip", installed).apply();
         } catch (Exception e) {
-            Log.w("IcoThor", "the graphics driver was not unpacked", e);
+            Log.w(ThorConfig.TAG, "the graphics driver was not unpacked", e);
         }
     }
 }

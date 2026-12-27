@@ -48,13 +48,17 @@ public final class Look implements ThorPanelView.Game {
     public ThorTogether together() { return together; }
     public String server() { return "wss://nowhere"; }
     public ThorGhosts ghosts() { return ghosts; }
+    private int hidden, kept;
+    public boolean canHide() { return true; }
+    public void hide() { hidden++; }
+    public void keep() { kept++; }
     public String about() { return "ICO Dual Screen 0.1"; }
 
     public List<ThorPanelView.Setting> settings() {
         List<ThorPanelView.Setting> rows = new ArrayList<>();
-        String[][] all = {{"Hide panel in play", "Off"}, {"Fog distance", "Original"}, {"Button prompts", "Thor's colours"},
-                {"Line up the two screens", "Start", "x"}, {"Others as ghosts", "On"}, {"Stick lights", "On"}, {"Save folder", "Choose a folder", "x"},
-                {"Share the last crash report", "From 25 Dec 02:25", "x"}, {"More", "x"}};
+        String[][] all = {{ThorFamily.CRASH, "From 25 Dec 02:25", "x"}, {ThorFamily.FOLDER, "Choose a folder", "x"}, {ThorFamily.ONLINE, "On"},
+                {ThorFamily.ALIGN, "Start", "x"}, {ThorFamily.HIDE, "Off"}, {ThorFamily.LIGHTS, "On"}, {ThorFamily.BUTTONS, "Coloured"},
+                {ThorFamily.MODE, "Performance"}, {ThorFamily.FOLDER_STOP, "Stop", "x"}, {ThorFamily.UPDATES, "On"}, {ThorFamily.FEEDBACK, "Open the form", "x"}};
         for (String[] one : all) rows.add(new ThorPanelView.Setting() {
             public String name() { return one[0]; }
             public String value() { return one[1]; }
@@ -103,7 +107,17 @@ public final class Look implements ThorPanelView.Game {
         ghosts.others().put(id, o);
     }
 
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
+        try {
+            draw(args);
+            System.exit(0);
+        } catch (Throwable wrong) { // the views' threads would keep it running
+            wrong.printStackTrace();
+            System.exit(1);
+        }
+    }
+
+    private static void draw(String[] args) throws Exception {
         out = new File(args[0]);
         out.mkdirs();
         float[] values;
@@ -154,6 +168,9 @@ public final class Look implements ThorPanelView.Game {
             demo.draw(new Canvas(unseen));
             if (i == 60 || i == 90) picture(demo, "demo-" + i / 30);
         }
-        System.exit(0);
+        if (look.hidden != 0 || look.kept != 3) throw new AssertionError("tabs: hidden " + look.hidden + ", kept " + look.kept);
+        tap(panel, 780, 1020);
+        if (look.hidden != 1) throw new AssertionError("the open tab does not hide");
+        System.out.println("tabs right");
     }
 }

@@ -36,7 +36,7 @@ extern void ANativeWindow_release(ANativeWindow *window);
 #define ROOMS 128
 #define ASKS 32
 
-enum { ASK_SETTING = 1, ASK_STATE_SAVE, ASK_STATE_LOAD };
+enum { ASK_STATE_SAVE = 1, ASK_STATE_LOAD };
 
 static pthread_mutex_t s_lock = PTHREAD_MUTEX_INITIALIZER;
 static float s_now[THOR_VALUES];
@@ -45,7 +45,6 @@ static int s_markCount;
 static char s_room[64];
 static ThorPlan s_plan; /* what Java takes */
 static unsigned int s_planNumber;
-static char s_settings[1024];
 
 static struct {
     int what, a, b;
@@ -54,177 +53,66 @@ static struct {
 static int s_askCount;
 static atomic_uint s_buttons;
 static atomic_int s_caps;
-static _Atomic float s_fog = 1.0f;
+static atomic_int s_mode = -1; /* what the lower screen asked for */
 static _Atomic float s_reach = 1.0f; /* thor_view_reach, from the lower screen's place */
 static atomic_uint s_press;          /* what we press ourselves, to pause for a save state */
 static char s_states[2048];
 
-/* --- settings: upstream's own, by its own names ------------------------- */
+/* --- Mode: all of upstream's picture settings behind one choice ------------- */
 
-enum {
-    SET_PRESET,
-    SET_RESOLUTION,
-    SET_FRAMERATE,
-    SET_AA,
-    SET_FILTER,
-    SET_FOG,
-    SET_GLOW,
-    SET_BLUR,
-    SET_BARS,
-    SET_FPS,
-    SET_COUNT
-};
+enum { MODE_QUALITY, MODE_PERFORMANCE }; /* ThorFamily.MODES */
 
-static const char *const kNames[SET_COUNT] = {
-    "Picture",   "Resolution", "Frame rate",  "Anti-aliasing", "Texture filtering",
-    "Depth fog", "Glow",       "Motion blur", "Cinema bars",   "Show FPS"};
-
-static const char *on_off(int on)
+/* What each sets is in docs/THOR_PORT.md, "Modes". Also puts right what an
+   earlier build's panel, or a settings file, had changed. */
+static void use_mode(int mode)
 {
-    return on ? "On" : "Off";
-}
+    IcoVideoOptions was, o;
 
-static void words(int id, const IcoVideoOptions *o, char *out, size_t cap)
-{
-    static const char *const filters[] = {"Original", "Trilinear", "Anisotropic"};
-    static const char *const aa[] = {"Off", "SSAA 2x", "SSAA 4x", "MSAA 2x", "MSAA 4x", "MSAA 8x"};
-    char buf[32];
-    const char *s = "";
-
-    switch (id) {
-    case SET_PRESET:
-        s = ico_video_preset(o) == ICO_VIDEO_ORIGINAL   ? "Original"
-            : ico_video_preset(o) == ICO_VIDEO_ENHANCED ? "Enhanced"
-                                                        : "Custom";
-        break;
-    case SET_RESOLUTION:
-        s = ico_video_resolution_name(o, buf, sizeof buf);
-        s = strcmp(s, "window") == 0 ? "The screen's" : strcmp(s, "auto") == 0 ? "Automatic" : s;
-        break;
-    case SET_FRAMERATE:
-        if (o->framerate == ICO_FRAMERATE_ORIGINAL) {
-            s = "Original";
-        } else {
-            s = ico_video_framerate_name(o->framerate, buf, sizeof buf);
+    ico_video_get(&was);
+    o = was;
+    ico_video_set_preset(&o, ICO_VIDEO_ENHANCED); /* the screen's own size and shape */
+    o.framerate = 60;
+    o.vsync = 1;
+    o.antiAlias = mode == MODE_QUALITY ? ICO_AA_MSAA4 : ICO_AA_OFF;
+    o.downsample = ICO_DOWNSAMPLE_OFF;
+    o.upscale = ICO_UPSCALE_OFF;
+    o.crt = 0;
+    o.toneGamma = o.toneBrightness = o.toneContrast = o.toneSaturation = ICO_TONE_DEFAULT;
+    o.effectGlow = o.effectDepthOfField = o.effectSoftening = o.effectMotionBlur = 1;
+    o.effectFog = o.effectCinematicBars = 1;
+    o.showFps = 0;
+    o.dumpTextures = o.dumpModels = 0;
+    thor_fog_distance = mode == MODE_QUALITY ? 1.5f : 1.0f;
+    if (memcmp(&was, &o, sizeof o) != 0) {
+        ico_video_set(&o);
+        if (ico_video_save() != 0) {
+            fprintf(stderr, "thor: the settings could not be written\n");
         }
-        break;
-    case SET_AA:
-        s = aa[o->antiAlias >= 0 && o->antiAlias < 6 ? o->antiAlias : 0];
-        break;
-    case SET_FILTER:
-        s = filters[o->filter >= 0 && o->filter < 3 ? o->filter : 0];
-        break;
-    case SET_FOG:
-        s = on_off(o->effectFog);
-        break;
-    case SET_GLOW:
-        s = on_off(o->effectGlow);
-        break;
-    case SET_BLUR:
-        s = on_off(o->effectMotionBlur);
-        break;
-    case SET_BARS:
-        s = on_off(o->effectCinematicBars);
-        break;
-    case SET_FPS:
-        s = on_off(o->showFps);
-        break;
-    default:
-        break;
     }
-    snprintf(out, cap, "%s", s);
+    ico_opt_set_stick_fix(1); /* he runs wherever the stick points */
+    ico_opt_set_door_fix(1);  /* no door sends the two straight back */
 }
 
-static int within(int v, int low, int high)
+void thor_mode_first(void)
 {
-    return v < low ? low : v > high ? high : v;
-}
-
-static void step_setting(int id, int by)
-{
-    static const int rates[] = {ICO_FRAMERATE_ORIGINAL, 60, 90, 120};
-    static const int smooth[] = {ICO_AA_OFF, ICO_AA_MSAA2, ICO_AA_MSAA4, ICO_AA_MSAA8};
     IcoVideoOptions o;
-    int i, at = 0;
 
     ico_video_get(&o);
-    switch (id) {
-    case SET_PRESET:
-        ico_video_set_preset(&o, by > 0 ? ICO_VIDEO_ENHANCED : ICO_VIDEO_ORIGINAL);
-        break;
-    case SET_RESOLUTION: {
-        /* 1x, 2x, 3x, then the screen's own */
-        const int now = o.resScale >= 1 ? within(o.resScale, 1, 3) : 4;
-        const int next = within(now + by, 1, 4);
-
-        o.resW = o.resH = 0;
-        o.resScale = next == 4 ? 0 : next;
-        break;
-    }
-    case SET_FRAMERATE:
-        for (i = 0; i < 4; i++) {
-            at = o.framerate == rates[i] ? i : at;
-        }
-        o.framerate = rates[within(at + by, 0, 3)];
-        break;
-    case SET_AA:
-        for (i = 0; i < 4; i++) {
-            at = o.antiAlias == smooth[i] ? i : at;
-        }
-        o.antiAlias = smooth[within(at + by, 0, 3)];
-        break;
-    case SET_FILTER:
-        o.filter = within(o.filter + by, 0, 2);
-        break;
-    case SET_FOG:
-        o.effectFog = !o.effectFog;
-        break;
-    case SET_GLOW:
-        o.effectGlow = !o.effectGlow;
-        break;
-    case SET_BLUR:
-        o.effectMotionBlur = !o.effectMotionBlur;
-        break;
-    case SET_BARS:
-        o.effectCinematicBars = !o.effectCinematicBars;
-        break;
-    case SET_FPS:
-        o.showFps = !o.showFps;
-        break;
-    default:
-        return;
-    }
-    ico_video_set(&o);
-    if (ico_video_save() != 0) {
-        fprintf(stderr, "thor: the settings could not be written\n");
+    if (ico_video_preset(&o) == ICO_VIDEO_ORIGINAL) { /* as upstream starts */
+        use_mode(MODE_PERFORMANCE);                   /* ThorConfig.MODE */
     }
 }
 
-static void write_settings(void)
+static void mode_step(void)
 {
-    static unsigned s_serial;
-    static int s_written;
-    IcoVideoOptions o;
-    char text[sizeof s_settings], value[48];
-    size_t at = 0;
-    int i;
+    static int s_used = -1;
+    const int mode = atomic_load(&s_mode);
 
-    if (s_written && s_serial == ico_video_serial()) {
-        return;
+    if (mode >= 0 && mode != s_used) {
+        s_used = mode;
+        use_mode(mode);
+        fprintf(stderr, "thor: mode %s\n", mode == MODE_QUALITY ? "quality" : "performance");
     }
-    s_written = 1;
-    s_serial = ico_video_serial();
-    ico_video_get(&o);
-    for (i = 0; i < SET_COUNT; i++) {
-        words(i, &o, value, sizeof value);
-        at += (size_t)snprintf(text + at, sizeof text - at, "%s\t%s\n", kNames[i], value);
-        if (at >= sizeof text) {
-            break;
-        }
-    }
-    pthread_mutex_lock(&s_lock);
-    memcpy(s_settings, text, sizeof text);
-    pthread_mutex_unlock(&s_lock);
 }
 
 /* --- save states: upstream's four slots ------------------------------------ */
@@ -325,11 +213,9 @@ static void carry_out(void)
     if (together.step != THOR_LOCK_OFF) {
         return; /* a change on one device only would part the two games */
     }
+    mode_step();
     for (i = 0; i < n; i++) {
         switch (what[i]) {
-        case ASK_SETTING:
-            step_setting(a[i], b[i]);
-            break;
         case ASK_STATE_SAVE:
             if (s_save.slot == 0 && a[i] >= 1 && a[i] <= ICO_STATE_SLOTS) {
                 s_save.slot = a[i];
@@ -401,9 +287,7 @@ void thor_host_poll(void)
 
     ico_fpenv_host_enter();
     carry_out();
-    write_settings();
     thor_view_reach = atomic_load(&s_reach);
-    thor_fog_distance = atomic_load(&s_fog);
     button_caps();
     if (tick != s_tick) {
         s_tick = tick;
@@ -528,17 +412,6 @@ THOR_JNI(jstring, kinds)(JNIEnv *env, jclass cls)
     return (*env)->NewStringUTF(env, text);
 }
 
-THOR_JNI(jstring, settings)(JNIEnv *env, jclass cls)
-{
-    char text[sizeof s_settings];
-
-    (void)cls;
-    pthread_mutex_lock(&s_lock);
-    memcpy(text, s_settings, sizeof text);
-    pthread_mutex_unlock(&s_lock);
-    return (*env)->NewStringUTF(env, text);
-}
-
 /* a line a slot: 0 empty, 1 not for this build, 2 good; the room; play time in
    seconds; when, in seconds since 1970; the picture's path */
 THOR_JNI(jstring, states)(JNIEnv *env, jclass cls)
@@ -592,11 +465,11 @@ THOR_JNI(void, ghosts)(JNIEnv *env, jclass cls, jfloatArray figures, jint count)
     thor_ghosts_set(ghosts, count);
 }
 
-THOR_JNI(void, fogDistance)(JNIEnv *env, jclass cls, jfloat times)
+THOR_JNI(void, mode)(JNIEnv *env, jclass cls, jint mode)
 {
     (void)env;
     (void)cls;
-    atomic_store(&s_fog, times);
+    atomic_store(&s_mode, mode);
 }
 
 THOR_JNI(void, buttonCaps)(JNIEnv *env, jclass cls, jint kind)
