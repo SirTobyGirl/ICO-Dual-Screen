@@ -82,9 +82,13 @@ public final class ThorLowerView extends FrameLayout implements SurfaceHolder.Ca
         set(cover, mode == BLACK && !panelUp);
     }
 
-    private static void set(View view, boolean visible) {
+    private void set(View view, boolean visible) {
         int wanted = visible ? VISIBLE : INVISIBLE;
-        if (view.getVisibility() != wanted) view.setVisibility(wanted);
+        if (view.getVisibility() == wanted) return;
+        view.setVisibility(wanted);
+        // Which parts of the window let the picture's surface through is only worked out anew with a layout. Without one, a panel
+        // that was hidden when the window opened is drawn and never seen.
+        requestLayout();
     }
 
     @Override public boolean onInterceptTouchEvent(MotionEvent event) {

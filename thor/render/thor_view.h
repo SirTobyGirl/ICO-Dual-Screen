@@ -20,6 +20,9 @@
    frame to draw: f, or under the replay tool's ICO_THOR_VIEW_Y the moved one. */
 const RdFrame *thor_view_before(const RdFrame *f, int keep, bool present);
 
+/* The lower picture is being drawn now: what the renderer leaves out for the top one alone must be drawn. */
+bool thor_view_inside(void);
+
 /* rd_present.c rd__present_record, outside a pass: the lower picture just
    drawn copied for the lower screen, crop texels left out at each side as
    the top one's are. */

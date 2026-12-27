@@ -92,6 +92,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../thor/render/thor_view.h" /* THOR: */
 #include "rd_present_scene.h"
 #include "rd_layer.h"
 #include "rd_reduce_float.h"
@@ -991,6 +992,9 @@ static int planPair(Replay *r, const RdFrame *f, const RdCmd *c, bool strips, Ps
 
 bool rd__present_scene_skip(struct Replay *rp, const RdFrame *f, const RdCmd *c, bool strips)
 {
+    if (thor_view_inside()) {
+        return false; /* THOR: the lower screen's picture is copied out of DISPLAY */
+    }
     if (c->type != RDC_POST_STUB || c->b[0] != RD_POST_REDUCTION) {
         return false;
     }

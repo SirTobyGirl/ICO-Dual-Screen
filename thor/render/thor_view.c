@@ -282,6 +282,11 @@ void thor_view_record(RhiCommandList cl, float crop)
 
 /* ------------------------------------------------------------- the hook */
 
+bool thor_view_inside(void)
+{
+    return s_inside;
+}
+
 const RdFrame *thor_view_before(const RdFrame *f, int keep, bool present)
 {
     static float s_tool = -1.0f; /* the replay tool draws the moved picture alone */

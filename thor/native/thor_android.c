@@ -72,7 +72,11 @@ static void use_mode(int mode)
     o = was;
     ico_video_set_preset(&o, ICO_VIDEO_ENHANCED); /* the screen's own size and shape */
     o.framerate = 60;
-    o.vsync = 1;
+    /* Not the lock to the display: once a present has waited for it, upstream's
+       rule leaves out the pictures between the steps, the GPU's clock stays at
+       its lowest, every probe is late again, and the game stays at 30. Mailbox
+       does not tear either, and holds 60 (docs/THOR_PORT.md, "Modes"). */
+    o.vsync = 0;
     o.antiAlias = mode == MODE_QUALITY ? ICO_AA_MSAA4 : ICO_AA_OFF;
     o.downsample = ICO_DOWNSAMPLE_OFF;
     o.upscale = ICO_UPSCALE_OFF;
