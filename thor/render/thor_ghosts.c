@@ -179,12 +179,12 @@ static void body(const Dots *d, const float at[3], float turn, const float colou
         /* the game's y grows downwards */
         const float w[3] = {at[0] + p[0] * c + p[2] * s, at[1] - p[1], at[2] - p[0] * s + p[2] * c};
         const uint8_t rgba[4] = {(uint8_t)colour[0], (uint8_t)colour[1], (uint8_t)colour[2],
-                                 (uint8_t)(p[4] * bright * 128.0f)};
+                                 (uint8_t)(p[4] * bright * 96.0f)};
         RdScreenVtx v[6];
         float e[4];
 
         apply(e, view, w);
-        if (quad(v, e, p[3] * 1.5f, rgba) == 6) {
+        if (quad(v, e, p[3] * 1.25f, rgba) == 6) {
             rd_screen_prims(RD_PRIM_TRIANGLES, v, 6, RD_SPACE_WORLD, 0, key ? key + (RdKey)i : 0);
         }
     }
@@ -192,7 +192,7 @@ static void body(const Dots *d, const float at[3], float turn, const float colou
 
 void thor_ghosts_draw(void)
 {
-    static const float ice[3] = {70, 92, 110}, pale[3] = {112, 112, 104};
+    static const float ice[3] = {150, 188, 212}, pale[3] = {214, 212, 196};
     static const RdTestState depth = {.zte = 1, .ztst = RD_ZTST_GEQUAL};
     static int marks[THOR_GHOSTS][2]; /* their addresses are the draws' keys */
     ThorGhost ghosts[THOR_GHOSTS];
@@ -209,7 +209,7 @@ void thor_ghosts_draw(void)
     }
     before = rd_current_list();
     rd_select_list(LIST);
-    rd_blend(RD_BLEND_CS_AS_ADD_CD, 128, 1);
+    rd_blend(RD_BLEND_LERP_AS, 128, 1); /* not added up: in a bright room that is a white blob */
     rd_test(&depth);
     rd_z_write(0);
     rd_fba(0);

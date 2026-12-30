@@ -38,8 +38,7 @@ MAX_UNSENT = 64 * 1024  # bytes waiting for a slow player before they are droppe
 MAX_COORDINATE = 60_000.0
 WORDS = 32  # in each of the app's two lists for names
 NAMES = [bytes([a, n]) for a in range(WORDS) for n in range(WORDS)]
-GHOST_FIRST = 1.0  # seconds after the first player before the first ghost
-GHOST_NEXT = 2.0, 6.0  # and between two, at random
+PRESENT = 1.0  # seconds between two moves that still count as being in the room: a pause does not
 
 C_HELLO, C_MOVE, C_MINE, C_AWAY = 1, 2, 3, 4  # from the app
 S_WELCOME, S_JOIN, S_LEAVE, S_STATE, S_REFUSED = 1, 2, 3, 4, 5  # to the app
@@ -113,6 +112,12 @@ class Player:
         self.group: Group | None = None
         self.recorder = Recorder()
         self.mine: set[bytes] = set()  # the numbers of their own walks, never shown to them
+        self.room = -1
+        self.stay = 0.0  # seconds in this room, scenes and pauses left out
+        self.seen_at = 0.0  # the last move came then
+        self.due = 0.0  # the stay at which the next ghost comes
+        self.ghosts: dict[bytes, Ghost] = {}  # everybody has their own: how long they have been there differs
+        self.shown: deque[bytes] = deque(maxlen=CAPACITY)
 
     def send(self, payload: bytes) -> None:
         transport = self.writer.transport
@@ -125,6 +130,29 @@ class Player:
 
     def card(self) -> bytes:
         return bytes([S_JOIN]) + self.id + self.name + bytes([PLAYER])
+
+    def dismiss(self, number: bytes) -> None:
+        del self.ghosts[number]
+        self.send(bytes([S_LEAVE]) + number)
+
+    def haunt(self, shelf: Shelf, now: float, number) -> None:
+        """Ghosts come one by one, each after the player had the room to themselves for a while (Shelf.wait)."""
+        for ghost in list(self.ghosts.values()):
+            if ghost.done(now) or ghost.walk.number in self.mine:
+                self.dismiss(ghost.id)
+            elif move := ghost.advance(now):
+                self.send(bytes([S_STATE, 1]) + ghost.id + move)
+        room = min(GHOSTS, CAPACITY - len(self.group.players)) if self.group else 0
+        while len(self.ghosts) > room:
+            self.dismiss(next(iter(self.ghosts)))
+        if len(self.ghosts) < room and self.stay >= self.due:
+            self.due = self.stay + shelf.wait(self.room)
+            here = {g.walk.number for g in self.ghosts.values()}
+            if walk := shelf.pick(self.room, here | self.mine, set(self.shown)):
+                ghost = Ghost(number(), walk, now)
+                self.ghosts[ghost.id] = ghost
+                self.shown.append(walk.number)
+                self.send(ghost.card())
 
 
 class Ghost:
@@ -156,9 +184,6 @@ class Group:
     def __init__(self, room: int) -> None:
         self.room = room
         self.players: dict[bytes, Player] = {}
-        self.ghosts: dict[bytes, Ghost] = {}
-        self.shown: deque[bytes] = deque(maxlen=CAPACITY)
-        self.next_ghost = 0.0
 
     def tell(self, payload: bytes, but: Player | None = None) -> None:
         for player in self.players.values():
@@ -166,7 +191,7 @@ class Group:
                 player.send(payload)
 
     def add(self, player: Player) -> None:
-        for other in (*self.players.values(), *self.ghosts.values()):
+        for other in self.players.values():
             player.send(other.card())
             if other.move:
                 player.send(bytes([S_STATE, 1]) + other.id + other.move)
@@ -178,12 +203,10 @@ class Group:
         del self.players[player.id]
         player.group = None
         self.tell(bytes([S_LEAVE]) + player.id)
-        for other in (*self.players.values(), *self.ghosts.values()):
+        for other in self.players.values():
             player.send(bytes([S_LEAVE]) + other.id)
-
-    def dismiss(self, number: bytes) -> None:
-        del self.ghosts[number]
-        self.tell(bytes([S_LEAVE]) + number)
+        for ghost in list(player.ghosts):
+            player.dismiss(ghost)
 
     def tick(self) -> None:
         moved = [p for p in self.players.values() if p.moved and p.move]
@@ -192,27 +215,6 @@ class Group:
                 player.send(bytes([S_STATE, len(others)]) + b"".join(p.id + p.move for p in others))
         for player in moved:
             player.moved = False
-
-    def haunt(self, shelf: Shelf, now: float, number) -> None:
-        mine = set().union(*(p.mine for p in self.players.values()))
-        for ghost in list(self.ghosts.values()):
-            if ghost.done(now) or ghost.walk.number in mine:
-                self.dismiss(ghost.id)
-            elif move := ghost.advance(now):
-                self.tell(bytes([S_STATE, 1]) + ghost.id + move)
-        room = min(GHOSTS, CAPACITY - len(self.players))
-        while len(self.ghosts) > room:
-            self.dismiss(next(iter(self.ghosts)))
-        if not self.next_ghost:
-            self.next_ghost = now + GHOST_FIRST
-        if len(self.ghosts) < room and now >= self.next_ghost:
-            self.next_ghost = now + random.uniform(*GHOST_NEXT)
-            here = {g.walk.number for g in self.ghosts.values()}
-            if walk := shelf.pick(self.room, here | mine, set(self.shown)):
-                ghost = Ghost(number(), walk, now)
-                self.ghosts[ghost.id] = ghost
-                self.shown.append(walk.number)
-                self.tell(ghost.card())
 
 
 class Table:
@@ -270,6 +272,8 @@ class Hub:
     def keep(self, player: Player) -> None:
         if walk := player.recorder.finish(player.name):
             self.shelf.add(walk)
+            if not self.own_ghosts:
+                player.mine.add(walk.number)  # they may well come back to this room
         player.recorder = Recorder()
 
     async def ticks(self) -> None:
@@ -278,7 +282,8 @@ class Hub:
             for group in list(self.groups):
                 try:
                     group.tick()
-                    group.haunt(self.shelf, time.monotonic(), self.number)
+                    for player in list(group.players.values()):
+                        player.haunt(self.shelf, time.monotonic(), self.number)
                 except Exception as error:  # one group must not stop the others, nor itself for good
                     if self.stumbled != repr(error):
                         self.stumbled = repr(error)
@@ -398,6 +403,13 @@ class Hub:
                 move = check_move(rest)
                 player.moved = player.moved or move != player.move
                 player.move = move
+                if room_of(move) != player.room:
+                    if player.room >= 0:
+                        self.shelf.stayed(player.room, player.stay)
+                    player.room, player.stay, player.due = room_of(move), 0.0, self.shelf.wait(room_of(move))
+                elif now - player.seen_at <= PRESENT:
+                    player.stay += now - player.seen_at
+                player.seen_at = now
                 if player.group is None or player.group.room != room_of(move):
                     self.enter(player, room_of(move))
                 if not player.recorder.add(now, move):
@@ -415,7 +427,7 @@ class Hub:
                 if len(rest) % 4:
                     raise Bad("mine")
                 if not self.own_ghosts:
-                    player.mine = {rest[i : i + 4] for i in range(0, len(rest), 4)}
+                    player.mine |= {rest[i : i + 4] for i in range(0, len(rest), 4)}
             else:
                 raise Bad("message")
 

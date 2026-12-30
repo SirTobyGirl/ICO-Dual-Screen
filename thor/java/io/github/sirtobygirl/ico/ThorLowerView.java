@@ -33,6 +33,7 @@ public final class ThorLowerView extends FrameLayout implements SurfaceHolder.Ca
     private int mode = PANEL;
     private long peekUntil;
     private boolean kept;
+    private int own;
 
     /** While "busy" says so, the panel stays up: the player is typing, or reading a code out. */
     public ThorLowerView(Context context, View panel, BooleanSupplier busy, Target target) {
@@ -48,6 +49,7 @@ public final class ThorLowerView extends FrameLayout implements SurfaceHolder.Ca
         addView(picture, new LayoutParams(-1, -1));
         addView(cover, new LayoutParams(-1, -1));
         addView(panel, new LayoutParams(-1, -1));
+        own = getChildCount();
     }
 
     /** Lays something over everything until it is answered. */
@@ -92,7 +94,7 @@ public final class ThorLowerView extends FrameLayout implements SurfaceHolder.Ca
     }
 
     @Override public boolean onInterceptTouchEvent(MotionEvent event) {
-        if (mode == PANEL) return false;
+        if (mode == PANEL || getChildCount() > own) return false; // what lies over everything gets every touch
         boolean hidden = panel.getVisibility() != VISIBLE;
         // The rest of a touch lengthens the look, but not after it put the panel away.
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN || peekUntil != 0) peekUntil = SystemClock.uptimeMillis() + PEEK_MS;

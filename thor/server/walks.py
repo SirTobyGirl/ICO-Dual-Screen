@@ -5,6 +5,7 @@ From Colossus-Dual-Screen's server (the same author), by rooms instead of one la
 
 from __future__ import annotations
 
+import json
 import os
 import random
 import struct
@@ -18,6 +19,10 @@ SHORTEST = 8.0  # seconds, and
 NEAREST = 1500.0  # units covered (100 are about a metre): less is not worth showing
 STILL = 4.0  # units: less between two moves is standing
 JUMP = 1500.0  # further between two moves is a load, not walking
+VISITS = 30  # stays in a room that are remembered, the newest
+VISIT_SHORTEST, VISIT_LONGEST = 3.0, 600.0  # seconds: less is no stay, more counts as this
+WAIT = 0.5  # of a room's usual stay, before a ghost comes
+WAIT_LEAST = 5.0  # seconds
 MAGIC = b"IDW1"
 HEAD = struct.Struct("<4s4s2sH")  # magic, number, name, steps
 STEP = struct.Struct("<H24s")  # milliseconds since the last one, a move
@@ -94,6 +99,7 @@ class Shelf:
         self.folder = Path(folder) if folder else None
         self.keep = keep
         self.rooms: dict[int, list[Walk]] = {}  # the oldest first
+        self.stays: dict[int, list[int]] = {}  # how long players took until they went on to another room, in seconds; not whose
         if self.folder:
             self.folder.mkdir(parents=True, exist_ok=True)
             for path in sorted(self.folder.glob("*.walk"), key=lambda p: p.stat().st_mtime):
@@ -101,6 +107,12 @@ class Shelf:
                     self.put(Walk.unpack(path.read_bytes()))
                 except (OSError, ValueError, struct.error):
                     print(f"left out a damaged walk: {path.name}", file=sys.stderr, flush=True)
+            try:
+                self.stays = {int(room): [int(s) for s in some][-VISITS:] for room, some in json.loads((self.folder / "stays.json").read_text()).items()}
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError, TypeError, AttributeError):
+                print("left out damaged stays", file=sys.stderr, flush=True)
 
     def path(self, walk: Walk) -> Path:
         return self.folder / f"{walk.number.hex()}.walk"
@@ -122,6 +134,27 @@ class Shelf:
             except OSError as error:
                 print(f"a walk was not kept: {error}", file=sys.stderr, flush=True)
         self.put(walk)
+
+    def stayed(self, room: int, seconds: float) -> None:
+        """Somebody went on to another room after so long."""
+        if seconds < VISIT_SHORTEST:
+            return
+        self.stays[room] = [*self.stays.get(room, ()), round(min(seconds, VISIT_LONGEST))][-VISITS:]
+        if self.folder:
+            try:
+                part = self.folder / "stays.part"
+                part.write_text(json.dumps(self.stays))
+                part.replace(self.folder / "stays.json")
+            except OSError as error:
+                print(f"a stay was not kept: {error}", file=sys.stderr, flush=True)
+
+    def wait(self, room: int) -> float:
+        """Seconds a player has the room to themselves before a ghost comes, and between two ghosts: half the usual stay, so that a ghost
+        doesn't show the way at once, but still comes while most are there. The usual stay is the average of the longer half, as many
+        only run through a room they know. Before anyone has gone on from there: the longest kept walk."""
+        stays = sorted(self.stays.get(room, ()))
+        longer = stays[len(stays) // 2 :] or [max((w.steps[-1][0] for w in self.rooms.get(room, ())), default=0.0)]
+        return max(WAIT_LEAST, WAIT * sum(longer) / len(longer))
 
     def pick(self, room: int, never: set[bytes], rather_not: set[bytes]) -> Walk | None:
         there = [w for w in self.rooms.get(room, ()) if w.number not in never]

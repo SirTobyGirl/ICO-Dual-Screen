@@ -97,6 +97,7 @@ void thor_live_read(float out[THOR_VALUES])
     out[THOR_SECONDS] = (float)ico_gs_play_seconds();
     out[THOR_WEAPON] = (float)ico_gs_weapon_kind();
     out[THOR_GAME_OVER] = gameover_layout_flag != 0;
+    out[THOR_BEATEN] = (float)ico_gs_enemies_killed();
     if (!there() || out[THOR_TITLE] != 0.0f) {
         return;
     }
@@ -106,8 +107,8 @@ void thor_live_read(float out[THOR_VALUES])
     if (boyGObj->dobj != NULL && boyGObj->dobj->nodeMtx != 0) {
         const float (*m)[4] = matrix(boyGObj->dobj, 0);
 
-        out[THOR_FACE_X] = m[2][0];
-        out[THOR_FACE_Z] = m[2][2];
+        out[THOR_FACE_X] = m[1][0]; /* the hips stand on end: x is up his back, z to his side, y ahead */
+        out[THOR_FACE_Z] = m[1][2];
     }
     camera = GetCameraPos();
     if (camera != NULL) {

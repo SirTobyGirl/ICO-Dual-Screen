@@ -34,6 +34,10 @@ a number out of range, or that sends too much.
 **Kept walks** (`walks.py`): one room each, at least 8 seconds and about 15 metres, at most 3 minutes, the newest 12 of a room. They hold
 places, not whose they were.
 
+**When they come:** each player has the room to themselves first; then walks come one by one, with the same wait before each. The wait is half the
+room's usual stay, 5 seconds at least. The usual stay is the average of the longer half of the last 30, counted until the player goes on to another room,
+without scenes and pauses, 10 minutes at most (`stays.json`: rooms and seconds only). Without any yet: the longest kept walk. Nobody meets their own walks.
+
 ## The game together
 
 | From the app, first | | To the app | |

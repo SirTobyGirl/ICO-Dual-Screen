@@ -14,11 +14,8 @@ import android.util.Log;
 import android.view.Surface;
 import android.view.View;
 import com.defnf.icopc.BuildConfig;
-import java.io.DataOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -28,7 +25,7 @@ import java.util.function.Supplier;
 /** Joins upstream's activity to the lower screen: one call from its onCreate, the rest follows the activity's own life. */
 public final class Thor implements Application.ActivityLifecycleCallbacks, ThorSecondScreen.Panel, ThorPanelView.Game {
     private static final String TAG = ThorConfig.TAG;
-    private static final long LOOK_MS = 33, SAVE_MS = 20000;
+    private static final long LOOK_MS = 33;
 
     private static Thor running;
 
@@ -36,7 +33,6 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
     private final File files;
     private final SharedPreferences prefs;
     private final ThorSecondScreen screen;
-    private final ThorMap map;
     private final ThorLights lights;
     private final ThorSaveSync saves;
     private final String server;
@@ -55,8 +51,8 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
     private boolean pictureOn;
     private ThorState state;
     private boolean resumed, asking, bridge = true;
-    private int held, dumped;
-    private long slowest, logged, saved, waiting;
+    private int held;
+    private long slowest, logged, waiting;
 
     /** From IcoActivity.onCreate. */
     public static void begin(Activity activity) {
@@ -75,7 +71,6 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         prefs = activity.getSharedPreferences("thor-settings", Context.MODE_PRIVATE);
         crash = new ThorCrash(activity, prefs, files);
         ThorDriver.unpack(activity, prefs);
-        map = new ThorMap(activity.getFilesDir(), () -> { if (panel != null) panel.invalidate(); });
         lights = new ThorLights(activity.getApplicationContext(), activity.getFilesDir());
         saves = new ThorSaveSync(activity, files);
         server = ThorConfig.server(activity);
@@ -108,22 +103,17 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         }
         state = new ThorState(values);
         demo();
-        if (state.playing) map.follow(state, room);
         if (!server.isEmpty()) ghosts.show(state, together.on());
-        if (panel != null) panel.show(state, room);
+        if (panel != null) panel.show(state);
         if (lower != null) {
             lower.show(state.movie ? ThorLowerView.BLACK
-                    : outside(state) || state.playing && prefs.getBoolean("hide-panel", false) ? ThorLowerView.EXTENDED : ThorLowerView.PANEL);
+                    : outside(state) || state.playing && prefs.getBoolean("hide-panel", true) ? ThorLowerView.EXTENDED : ThorLowerView.PANEL);
             area();
         }
         question();
         if (prefs.getBoolean("lights", true)) lights.show(state);
         slowest = Math.max(slowest, System.nanoTime() - begin);
         long now = System.currentTimeMillis();
-        if (now - saved > SAVE_MS) {
-            saved = now;
-            map.save();
-        }
         if (!BuildConfig.DEBUG) return;
         if (now - logged > 5000) {
             logged = now;
@@ -134,14 +124,14 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
                     + " look_us=" + slowest / 1000 + " ghosts=" + ghosts);
             slowest = 0;
         }
-        if (state.playing && state.plan != dumped) dump(state, room);
     }
 
     /** The only two questions, each asked once and never during play: which buttons the handheld has, and being online. */
     private void question() {
         if (asking || lower == null || demo != null || state != null && state.playing) return;
         boolean buttons = !ThorButtons.asked(prefs);
-        if (!buttons && (server.isEmpty() || prefs.contains("ghosts"))) return;
+        boolean online = !buttons && !server.isEmpty() && !prefs.contains("ghosts");
+        if (!buttons && !online) return;
         asking = true;
         ThorLowerView over = lower;
         View[] page = {null};
@@ -203,22 +193,6 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         }
     }
 
-    /** Development: files/thor-dump has the plan, the marks and the kinds written out for thor/tools. */
-    private void dump(ThorState state, String room) {
-        dumped = state.plan;
-        if (!new File(files, "thor-dump").delete()) return;
-        try (DataOutputStream out = new DataOutputStream(new FileOutputStream(new File(files, "thor-dump.bin")))) {
-            for (float[] part : new float[][] {values, ThorNative.marks(), ThorNative.plan(), ThorNative.place(state.stage)}) {
-                out.writeInt(part == null ? 0 : part.length);
-                if (part != null) for (float value : part) out.writeFloat(value);
-            }
-            for (String words : new String[] {room, ThorNative.kinds(), ""}) out.writeUTF(words);
-            Log.i(TAG, "dumped");
-        } catch (IOException failed) {
-            Log.w(TAG, "dump", failed);
-        }
-    }
-
     // ---- ThorPanelView.Game
 
     @Override public void button(int bits, boolean down) {
@@ -229,11 +203,8 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
     @Override public String states() { return bridge ? ThorNative.states() : ""; }
     @Override public void saveState(int slot) { ThorNative.ask(ThorNative.STATE_SAVE, slot, 0); }
     @Override public void loadState(int slot) { ThorNative.ask(ThorNative.STATE_LOAD, slot, 0); }
-    @Override public float[] marks() { return ThorNative.marks(); }
-    @Override public ThorMap map() { return map; }
     @Override public ThorTogether together() { return together; }
     @Override public String server() { return server; }
-    @Override public ThorGhosts ghosts() { return ghosts; }
 
     @Override public String about() { return ThorConfig.NAME + " " + ThorConfig.version(activity) + "  \u00b7  " + ThorConfig.CREDIT; }
 
@@ -277,7 +248,7 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         own(ThorFamily.LIGHTS, "lights", true, () -> true, on -> {
             if (on) lights.start(); else lights.stop();
         });
-        own(ThorFamily.HIDE, "hide-panel", false, () -> true, on -> {});
+        own(ThorFamily.HIDE, "hide-panel", true, () -> true, on -> {});
         press(ThorFamily.ALIGN, () -> "Start", () -> true, () -> activity.startActivity(new Intent(activity, AlignActivity.class)));
         // Nothing is sent before the player has answered the one question about it (question()).
         own(ThorFamily.ONLINE, "ghosts", false, () -> !server.isEmpty(), on -> haunt());
@@ -386,7 +357,6 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         saves.stopPolling();
         haunt();
         lights.stop();
-        map.save();
     }
 
     @Override public void onActivityDestroyed(Activity which) {

@@ -35,6 +35,7 @@ enum {
     THOR_CAN_SAVE_STATE,
     THOR_GAME_OVER,
     THOR_SHADOWS, /* how many are in the room */
+    THOR_BEATEN,  /* how many he has beaten since the start of the app */
     THOR_VALUES
 };
 

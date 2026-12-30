@@ -1,0 +1,9 @@
+name: An idea
+description: Something you would like to see
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true

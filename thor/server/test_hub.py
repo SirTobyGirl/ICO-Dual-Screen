@@ -128,18 +128,59 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.hub.shelf.add(walk(1))
         self.hub.shelf.add(walk(2, room=10))
         a = await self.app("/rooms", HELLO, bytes([h.C_MINE]) + struct.pack("<I", 1), move(10, 50))
-        h.GHOST_FIRST, before = 0.0, h.GHOST_FIRST
-        try:
-            self.assertTrue(await a.silent(h.S_JOIN))  # their own, and one in another room
-            b = await self.app("/rooms", HELLO, move(10, 50))
-            for player in self.hub.players.values():
-                player.mine = set()
-            self.hub.groups[0].next_ghost = 0
-            while (await b.hear(h.S_JOIN))[4] != h.GHOST:
-                pass
-            await b.hear(h.S_STATE)
-        finally:
-            h.GHOST_FIRST = before
+        await a.hear(h.S_WELCOME)
+        await asyncio.sleep(0.05)
+        player = next(iter(self.hub.players.values()))
+        player.due = 0.0
+        self.assertTrue(await a.silent(h.S_JOIN))  # their own, and one in another room
+        player.mine, player.due = set(), 0.0
+        self.assertEqual((await a.hear(h.S_JOIN))[4], h.GHOST)
+        await a.hear(h.S_STATE)
+        a.send(bytes([h.C_AWAY]))
+        await a.hear(h.S_LEAVE)
+
+    async def test_nobody_meets_the_walk_they_just_made(self):
+        a = await self.app("/rooms", HELLO, move())
+        await a.hear(h.S_WELCOME)
+        await asyncio.sleep(0.05)
+        player = next(iter(self.hub.players.values()))
+        for step in walk(1).steps:
+            player.recorder.steps.append(step)
+        player.recorder.covered = 9000.0
+        made = player.recorder.number
+        a.send(move(room=10))
+        a.send(move(room=9))
+        await asyncio.sleep(0.1)
+        self.assertEqual([w.number for w in self.hub.shelf.rooms[9]], [made])
+        a.send(bytes([h.C_MINE]))  # what the app remembers is added to it
+        await asyncio.sleep(0.05)
+        player.due = 0.0
+        self.assertTrue(await a.silent(h.S_JOIN))
+
+    async def test_ghosts_come_one_by_one_and_each_player_waits(self):
+        walks.WAIT_LEAST, before = 0.6, walks.WAIT_LEAST
+        self.addCleanup(setattr, walks, "WAIT_LEAST", before)
+        self.hub.shelf.stays[9] = [1, 1]
+        for n in (1, 2):
+            self.hub.shelf.add(walk(n))
+        a = await self.app("/rooms", HELLO)
+        came, began = [], time.monotonic()
+
+        async def stand(seconds, app):
+            for _ in range(int(seconds * 10)):
+                app.send(move())
+                await asyncio.sleep(0.1)
+
+        standing = asyncio.create_task(stand(2.2, a))
+        while len(came) < 2:
+            if (await a.hear(h.S_JOIN))[4] == h.GHOST:
+                came.append(time.monotonic() - began)
+        self.assertGreater(came[0], 0.55)
+        self.assertGreater(came[1] - came[0], 0.55)
+        b = await self.app("/rooms", HELLO, move(5, 5))  # new here: sees the player, not that player's ghosts
+        self.assertEqual((await b.hear(h.S_JOIN))[4], h.PLAYER)
+        self.assertTrue(await b.silent(h.S_JOIN, 0.3))
+        await standing
 
     async def together(self):
         host = await self.app("/coop", HOST)
@@ -209,6 +250,23 @@ class WalkTest(unittest.TestCase):
             self.assertEqual(again.rooms[9][0].steps[5][1], walk(1).steps[5][1])
             self.assertEqual(again.pick(10, set(), {struct.pack("<I", 7)}).number, struct.pack("<I", 7))
             self.assertIsNone(again.pick(11, set(), set()))
+
+    def test_the_wait_follows_the_room(self):
+        with tempfile.TemporaryDirectory() as folder:
+            shelf = walks.Shelf(folder)
+            self.assertEqual(shelf.wait(9), walks.WAIT_LEAST)
+            shelf.add(walk(1, seconds=61))
+            self.assertAlmostEqual(shelf.wait(9), 30.4, 1)  # nobody has gone on yet: the longest walk
+            for seconds in (15, 15):
+                shelf.stayed(9, seconds)
+            self.assertEqual(shelf.wait(9), 7.5)  # a room of 15 seconds: the ghost comes in time
+            for seconds in (4, 5, 100, 1, 9999):  # run through, and one who went for tea; 1 is no stay
+                shelf.stayed(9, seconds)
+            self.assertEqual(shelf.stays[9], [15, 15, 4, 5, 100, 600])
+            self.assertAlmostEqual(shelf.wait(9), (15 + 100 + 600) / 3 / 2)
+            self.assertEqual(walks.Shelf(folder).stays, shelf.stays)
+            (Path(folder) / "stays.json").write_text("[no")
+            self.assertEqual(walks.Shelf(folder).stays, {})
 
     def test_another_room_ends_a_walk_and_stands_are_short(self):
         r = walks.Recorder()

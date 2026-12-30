@@ -76,10 +76,11 @@ static void *run(void *words)
     return NULL;
 }
 
-/* ICO_THOR_GHOST: a ghost that walks round Ico, Yorda behind it, to look at */
+/* ICO_THOR_GHOST: a ghost that walks round Ico, Yorda behind it, to look at; "stand": both still beside him, close together */
 static void *haunt(void *nothing)
 {
     ThorGhost g = {.id = 1, .bright = 1.0f, .girl = 1.0f, .speed = 250.0f};
+    const int still = strcmp(getenv("ICO_THOR_GHOST"), "stand") == 0;
     float v[THOR_VALUES], a = 0.0f;
 
     for (;;) {
@@ -93,6 +94,14 @@ static void *haunt(void *nothing)
         g.girlAt[0] = v[THOR_X] + 200.0f * sinf(a - 0.6f);
         g.girlAt[1] = v[THOR_Y];
         g.girlAt[2] = v[THOR_Z] + 200.0f * cosf(a - 0.6f);
+        if (still) {
+            g.speed = 0.0f;
+            g.turn = 0.0f;
+            g.at[0] = v[THOR_X] + 150.0f;
+            g.at[2] = v[THOR_Z];
+            g.girlAt[0] = g.at[0] + 60.0f;
+            g.girlAt[2] = g.at[2] + 70.0f;
+        }
         thor_ghosts_set(&g, v[THOR_PLAYING] != 0.0f);
     }
     return nothing;
@@ -115,10 +124,10 @@ static void *watch(void *nothing)
             }
             fprintf(stderr,
                     "thor: watch %u: stage %.0f, he %.0f %.0f %.0f, she (%.0f) %.0f %.0f %.0f%s, "
-                    "%d Shadows\n",
+                    "%d Shadows, looks %.2f %.2f\n",
                     ico_host_main_ticks(), v[THOR_STAGE], v[THOR_X], v[THOR_Y], v[THOR_Z],
                     v[THOR_GIRL], v[THOR_GIRL_X], v[THOR_GIRL_Y], v[THOR_GIRL_Z],
-                    v[THOR_SCENE] != 0.0f ? ", scene" : "", near);
+                    v[THOR_SCENE] != 0.0f ? ", scene" : "", near, v[THOR_FACE_X], v[THOR_FACE_Z]);
         }
     }
     return nothing;

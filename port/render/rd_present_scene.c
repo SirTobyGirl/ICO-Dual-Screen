@@ -1172,6 +1172,9 @@ bool rd__present_scene_draw(RhiCommandList cl, int why)
 
 void rd__present_scene_begin(const RdFrame *f, int keep)
 {
+    if (thor_view_inside()) {
+        return; /* THOR: what is owed is the top picture's, whose blur reads it next */
+    }
     s_ps.armed = false;
     if (active()) {
         s_ps.replays++;

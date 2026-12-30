@@ -7,7 +7,7 @@ marked `THOR:`. App id `io.github.sirtobygirl.ico`, so it installs beside upstre
 
 | Part | Where | State |
 | --- | --- | --- |
-| Panel on the lower screen: map, save states, settings, SELECT / PAUSE buttons | `thor/java/.../ThorPanelView`, `ThorMap`, `ThorRoom`, `Thor` | Runs on the Thor |
+| Panel on the lower screen: save states, co-op, settings | `thor/java/.../ThorPanelView`, `Thor` | Runs on the Thor |
 | Reading the game | `thor/native/thor_live.c`, `thor_android.c` | Runs on the Thor |
 | Saving a state from the panel | `thor_android.c` | Not seen to work yet |
 | Stick lights, save folder, updater | `ThorLights`, `ThorSaveSync`, `ThorUpdater` | Compiled, not tried on the Thor |
@@ -21,7 +21,9 @@ marked `THOR:`. App id `io.github.sirtobygirl.ico`, so it installs beside upstre
 | Two players over the internet | `thor/native/thor_lock*.c`, `ThorTogether`, `ThorLink` | Proven between two PC games; not on the Thor |
 | Others as ghosts | `thor/render/thor_ghosts.c`, `ThorGhosts` | Figures seen on the PC, client tried against a local server |
 | Server for both | `thor/server` (`PROTOCOL.md`) | Tests pass; set up nowhere |
-| Crash report, shared by the player only | `ThorCrash` | Compiled |
+| Start check: last crash, who installed the app, then the game | `ThorGate` | Emulator, release build |
+| Crash report, sent with one tap after a yes, or shared by hand | `ThorCrash` | Emulator, against a local collector |
+| Only from our GitHub page: a launcher's or store's install does not start | `ThorOrigin` | Emulator, release build |
 | A small game while the disc is read in | `DemoWorld`, `DemoView` | Played by a test on the PC, seen there |
 
 ## The family standard
@@ -31,7 +33,7 @@ Follows `~/DEV/Thor-Template` (PRINCIPLES.md, FAMILY.md) since 2026-12-27. `Thor
 changed: change them there first. This game's own names are in `ThorConfig`, its look in `ThorTheme` (the game's menus: white, slate, slim letters, hardly a box).
 
 - **Tabs:** MAP, SAVE STATES, CO-OP (only with a server), SETTINGS. The open one reads HIDE and puts the panel away at once.
-- **Settings:** the family's rows, order and help lines. Auto updates and Feedback wait for a repository (`ThorConfig.RELEASED`).
+- **Settings:** the family's rows, order and help lines. Auto updates and Feedback ask our GitHub repository (`ThorConfig.RELEASED`).
 - **Asked once, never during play:** which buttons, and, with a server, being online.
 - **Only the game:** upstream's Display, Effects, Graphics, Graphics driver, Touch screen and Developer pages, its version number and the rows for
   packs, dumps and reports are hidden, not removed. Picture keeps the PS2's own Brightness. `ICO_THOR_MENU=1` shows it so on the PC.
@@ -116,14 +118,38 @@ The page CO-OP is only there in a build with a server: `-PthorServer=wss://...`;
 ## Ghosts
 
 Off until the player answers PLAY ONLINE, or turns "Online" on. Sends where Ico and Yorda are five times a second, to a server that passes it on to
-those in the same room; walks of earlier fill up a room with few players. The figures are dots of light added into the game's own list
-of effects (`dl_Swap`), hidden behind walls by the depth test. Outside the figures the picture is the same to the byte.
+those in the same room; walks of earlier come one by one, after half the time a room usually
+takes (`thor/server/PROTOCOL.md`). The figures are dots of light added into the game's own list
+of effects (`dl_Swap`), hidden behind walls by the depth test. They are blended, not added up: added
+light made a white blob of them in bright rooms (seen on the Thor, 2026-12-30). Outside the figures the picture is the same to the byte.
 Nobody is shown in scenes, menus or a game together.
+
+## No map
+
+There was one, with where Yorda and the Shadows are. It took the game's mystery away and was taken out before the first release. In play the lower screen shows the
+castle; the panel comes with a touch.
+
+## Pictures that are owed
+
+The renderer may leave the last picture's copy (DISPLAY) undrawn and draw it when the next frame's motion blur reads it (`rd_present_scene.c`). The lower
+picture is drawn in between, with textures of its own: it must leave that debt alone (`thor_view_inside()` there), or the blur mixes in an old picture for good (seen on
+the Thor, 2026-12-30). `ico-build/tools/debtgame.sh` counts the copies on the PC, with the lower picture and without: the same number is right. Test with the motion
+blur **on**, as on the Thor. Open: water below the hinge can show upright stripes, as it mirrors a part of the top picture that is not there.
+
+## Before the game, and releases
+
+- The icon opens `ThorGate`, before the game's libraries load. Upstream's `IcoActivity` has no icon of its own and can't be started from outside: tests start
+  `io.github.sirtobygirl.ico/.ThorGate`.
+- A crash is asked about once. The report is the reason Android gives and the start and end of `logs/ico-pc.log`, with the device's folders taken out; never a
+  save. It goes to the crash collector (`-PthorReports=https://...`; its `PORTS` has to know `ico-thor`). An error the game ended itself for is not asked about.
+- Held up: installs and updates through a catalogue. Not held up: Android's own installer (browser, file manager), adb, Obtainium, the app's own update.
+  Test: `adb install -i <any installed app> x.apk`. Never tell players to uninstall: it deletes their saves.
+- `thor/build.sh` makes the APK for players, `thor/release-apk.sh` publishes it (only with the user's yes). The key is the one of every build so far.
 
 ## Trying it on the PC
 
-`thor/tools/panel/look.sh OUTFOLDER ROOMDUMP` draws the lower screen's pages through stand-ins for Android's drawing.
-`ICO_THOR_GHOST=1` puts a test figure beside Ico. `ICO_THOR_LOCK=host:PORT` and `join:PORT` make two PC games play together;
+`thor/tools/panel/look.sh OUTFOLDER` draws the lower screen's pages through stand-ins for Android's drawing.
+`ICO_THOR_GHOST=1` puts a test figure beside Ico, `=stand` one that stands still. `ICO_THOR_LOCK=host:PORT` and `join:PORT` make two PC games play together;
 `thor/tools/lockstep.py` sits between them with a delay or a spoiled press, `together_peer.py` stands in for one of them.
 
 

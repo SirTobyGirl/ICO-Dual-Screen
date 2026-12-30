@@ -21,7 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The lower screen: where Yorda is, the castle as far as it has been walked, save states and settings. Laid out in 1240 x 1080
+ * The lower screen: save states, playing together and settings. Laid out in 1240 x 1080
  * units (the Thor's lower screen) and fitted to whatever display it is on. All shapes are drawn here.
  */
 @SuppressLint("ViewConstructor")
@@ -35,14 +35,9 @@ public final class ThorPanelView extends View {
         String states();
         void saveState(int slot);
         void loadState(int slot);
-        /** Kind, x, y, z, label of each thing in the room, one after the other. */
-        float[] marks();
-        ThorMap map();
         /** Playing together over the internet, or null where no server is set. */
         ThorTogether together();
         String server();
-        /** Others in this room. */
-        ThorGhosts ghosts();
         /** Whether a picture can take the panel's place, and doing so; or the panel is to stay, where a touch only brought it up. */
         boolean canHide();
         void hide();
@@ -62,13 +57,11 @@ public final class ThorPanelView extends View {
         default boolean there() { return true; }
     }
 
-    public static final int R2 = 0x0002, R1 = 0x0008, START = 0x0800, SELECT = 0x0100;
-
     private static final int BLACK = ThorTheme.BACK, CELL = ThorTheme.CELL, EDGE = ThorTheme.EDGE, STONE = ThorTheme.ACCENT, PALE = ThorTheme.TEXT,
             DIM = ThorTheme.DIM, OFF = ThorTheme.OFF, RED = ThorTheme.WARN;
-    private static final float W = 1240, H = 1080, TOP = 128, FOOT = 962, ACTIONS = 812;
-    private static final int MAP = 0, STATES = 1, TOGETHER = 2, SETTINGS = 3;
-    private static final String[] TABS = {"MAP", "SAVE STATES", "CO-OP", "SETTINGS"};
+    private static final float W = 1240, H = 1080, TOP = 128, FOOT = 962;
+    private static final int STATES = 0, TOGETHER = 1, SETTINGS = 2;
+    private static final String[] TABS = {"SAVE STATES", "CO-OP", "SETTINGS"};
     private static final int ROWS = 8;
     // The game's own numbers for its things.
     private static final int SHADOW = 4, TORCH = 10, WEAPON = 14, COUCH = 16, CRATE = 17, BOMB = 19, CHAIN = 21, LEVER = 22,
@@ -86,15 +79,10 @@ public final class ThorPanelView extends View {
     private final Map<String, Bitmap> pictures = new HashMap<>();
     private final Shader glow = new RadialGradient(0, 0, 1, new int[] {0xe0ffffff, 0x50f4f8ff, 0x00f4f8ff}, null, Shader.TileMode.CLAMP);
     private ThorState state;
-    private String room = "";
-    private float[] marks = {};
     private String typed; // the code so far, null while none is asked for
     private String together = ""; // as last drawn
-    private int page = MAP, settingsTop, askedSlot = -1;
+    private int page = STATES, settingsTop, askedSlot = -1;
     private float scale = 1, left, top;
-    private float zoom = .18f, panX, panY; // units to a game unit, and the map moved off the boy
-    private int mapFinger = -1, mapFinger2 = -1;
-    private float lastX, lastY, lastSpan;
 
     public ThorPanelView(Context context, Game game) {
         super(context);
@@ -103,17 +91,12 @@ public final class ThorPanelView extends View {
     }
 
     /** A new look at the game. Draws only when something on the page moved. */
-    public void show(ThorState next, String roomName) {
-        boolean same = state != null && state.playing == next.playing && state.girl == next.girl && state.weapon == next.weapon
-                && state.stage == next.stage && state.seconds == next.seconds && state.shadows == next.shadows && state.paused == next.paused
-                && (page != MAP || Math.abs(state.x - next.x) + Math.abs(state.z - next.z) < 1 && Math.abs(state.girlX - next.girlX)
-                        + Math.abs(state.girlZ - next.girlZ) < 1 && Math.abs(state.faceX - next.faceX) < .01f && next.shadows == 0 && game.ghosts().others().isEmpty());
+    public void show(ThorState next) {
+        boolean same = state != null && state.playing == next.playing && state.seconds == next.seconds && state.paused == next.paused;
         String now = page == TOGETHER ? togetherWords() : "";
         if (same && state != next && now.equals(together)) return;
         together = now;
         state = next;
-        room = roomName;
-        marks = next.playing && page == MAP ? game.marks() : new float[0];
         invalidate();
     }
 
@@ -140,7 +123,6 @@ public final class ThorPanelView extends View {
     /** Lets go of everything, for when the game leaves the foreground. */
     public void release() {
         for (int i = 0; i < held.length; i++) let(i);
-        mapFinger = mapFinger2 = -1;
     }
 
     // ---- Drawing
@@ -153,209 +135,11 @@ public final class ThorPanelView extends View {
         canvas.save();
         canvas.translate(left, top);
         canvas.scale(scale, scale);
-        if (page == SETTINGS) {
-            drawSettings(canvas);
-        } else if (page == STATES) {
-            drawStates(canvas);
-        } else if (page == TOGETHER) {
-            drawTogether(canvas);
-        } else if (state == null || !state.playing) {
-            paint.setLetterSpacing(.5f);
-            text(canvas, "ICO", W / 2 + 14, 540, 84, OFF, Paint.Align.CENTER);
-            paint.setLetterSpacing(0);
-        } else {
-            drawMap(canvas);
-            drawHead(canvas);
-            drawActions(canvas);
-        }
+        if (page == SETTINGS) drawSettings(canvas);
+        else if (page == TOGETHER) drawTogether(canvas);
+        else drawStates(canvas);
         drawTabs(canvas);
         canvas.restore();
-    }
-
-    private void drawHead(Canvas canvas) {
-        text(canvas, roomWords(room), 40, 62, 46, PALE, Paint.Align.LEFT);
-        text(canvas, String.format(Locale.ROOT, "%d:%02d:%02d", state.seconds / 3600, state.seconds / 60 % 60, state.seconds % 60),
-                40, 106, 28, DIM, Paint.Align.LEFT);
-        String words;
-        int colour = STONE;
-        float away = (float) Math.hypot(state.girlX - state.x, state.girlZ - state.z);
-        switch (state.girl) {
-            case ThorState.GIRL_HELD -> words = "Hand in hand";
-            case ThorState.GIRL_TAKEN -> {
-                words = "They have taken Yorda";
-                colour = RED;
-            }
-            case ThorState.GIRL_HERE -> words = away < 500 ? "Yorda is beside you" : "Yorda waits, " + Math.round(away / 100) + " m away";
-            default -> {
-                words = "Yorda is not here";
-                colour = DIM;
-            }
-        }
-        text(canvas, words, W - 40, 62, 36, colour, Paint.Align.RIGHT);
-        String second = state.shadows > 0 && nearShadows() > 0 ? "Shadows are here" : "";
-        text(canvas, second, W - 40, 106, 28, RED, Paint.Align.RIGHT);
-    }
-
-    /** The game keeps its Shadows far outside the room until they come. */
-    private int nearShadows() {
-        int n = 0;
-        for (int i = 0; i + 4 < marks.length; i += 5)
-            if (marks[i] == SHADOW && Math.abs(marks[i + 1]) < 50000 && Math.abs(marks[i + 3]) < 50000) n++;
-        return n;
-    }
-
-    // The castle as the game lays it out; the boy in the middle.
-    private float mapX(ThorMap.Place place, float x, float z) {
-        return W / 2 + panX + (place.castleX(x, z) - game.map().here().castleX(state.x, state.z)) * zoom;
-    }
-    private float mapY(ThorMap.Place place, float x, float z) {
-        return (TOP + ACTIONS) / 2 + panY + (place.castleZ(x, z) - game.map().here().castleZ(state.x, state.z)) * zoom;
-    }
-
-    private void drawMap(Canvas canvas) {
-        ThorMap.Place here = game.map().here();
-        if (here == null) return;
-        canvas.save();
-        canvas.clipRect(0, TOP, W, ACTIONS - 12);
-        for (ThorMap.Place place : game.map().all()) if (place != here && place.at != null && here.at != null) drawRoom(canvas, place, 90);
-        drawRoom(canvas, here, 255);
-        for (int i = 0; i + 4 < marks.length; i += 5) {
-            float x = marks[i + 1], z = marks[i + 3];
-            int kind = (int) marks[i];
-            if (x == 0 && z == 0 || Math.abs(x) > 50000 || Math.abs(z) > 50000) continue;
-            if (kind != SHADOW && kind != PORTAL && !ThorRoom.near(here.seen, x, z)) continue;
-            if (kind == WEAPON && Math.hypot(x - state.x, z - state.z) < 120) continue; // in his hand
-            drawMark(canvas, kind, mapX(here, x, z), mapY(here, x, z));
-        }
-        for (ThorGhosts.Other other : game.ghosts().others().values()) {
-            if (!other.seen) continue;
-            float x = mapX(here, other.x, other.z), y = mapY(here, other.x, other.z);
-            if (other.girl) dot(canvas, mapX(here, other.girlX, other.girlZ), mapY(here, other.girlX, other.girlZ), 6, other.here ? 0xb0ffffff : 0x60ffffff);
-            dot(canvas, x, y, 11, other.here ? 0xd07fb4e0 : 0x707fb4e0);
-            paint.setTypeface(ThorTheme.FACE);
-            paint.setTextSize(24);
-            paint.setTextScaleX(ThorTheme.SLIM);
-            float wide = paint.measureText(other.name) + 20;
-            fill(canvas, x - wide / 2, y - 48, wide, 32, 8, 0xb0000000);
-            text(canvas, other.name, x, y - 24, 24, other.here ? 0xffa9cdea : 0xb0a9cdea, Paint.Align.CENTER);
-        }
-        if (state.girl != ThorState.GIRL_AWAY) {
-            float x = Math.max(30, Math.min(W - 30, mapX(here, state.girlX, state.girlZ)));
-            float y = Math.max(TOP + 30, Math.min(ACTIONS - 42, mapY(here, state.girlX, state.girlZ)));
-            canvas.save();
-            canvas.translate(x, y);
-            canvas.scale(34, 34);
-            paint.setShader(glow);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(BLACK);
-            canvas.drawCircle(0, 0, 1, paint);
-            paint.setShader(null);
-            canvas.restore();
-            dot(canvas, x, y, 9, state.girl == ThorState.GIRL_TAKEN ? RED : 0xffffffff);
-        }
-        // Ico, pointing where he looks.
-        double angle = Math.atan2(here.castleX(state.faceX, state.faceZ) - here.castleX(0, 0),
-                -(here.castleZ(state.faceX, state.faceZ) - here.castleZ(0, 0)));
-        canvas.save();
-        canvas.translate(mapX(here, state.x, state.z), mapY(here, state.x, state.z));
-        canvas.rotate((float) Math.toDegrees(angle));
-        path.rewind();
-        path.moveTo(0, -24);
-        path.lineTo(16, 16);
-        path.lineTo(0, 8);
-        path.lineTo(-16, 16);
-        path.close();
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xffb3472c);
-        canvas.drawPath(path, paint);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(3);
-        paint.setColor(PALE);
-        canvas.drawPath(path, paint);
-        canvas.restore();
-        canvas.restore();
-        button(canvas, W - 100, TOP + 10, 80, 80, "+", false, () -> zoomBy(1.4f), null);
-        button(canvas, W - 100, TOP + 100, 80, 80, "\u2212", false, () -> zoomBy(1 / 1.4f), null);
-        if (panX != 0 || panY != 0) button(canvas, W - 100, TOP + 190, 80, 80, "\u25ce", false, () -> {
-            panX = panY = 0;
-            invalidate();
-        }, null);
-    }
-
-    private void drawRoom(Canvas canvas, ThorMap.Place place, int strength) {
-        ThorRoom.Picture picture = place.picture;
-        if (picture == null) return;
-        float degrees = place.at == null ? 0 : (float) Math.toDegrees(place.at[0]);
-        turn.reset();
-        turn.postScale(zoom / picture.scale(), zoom / picture.scale());
-        turn.postRotate(degrees);
-        turn.postTranslate(mapX(place, picture.left(), picture.top()), mapY(place, picture.left(), picture.top()));
-        paint.setFilterBitmap(true);
-        paint.setAlpha(strength);
-        canvas.drawBitmap(picture.bitmap(), turn, paint);
-        paint.setAlpha(255);
-    }
-
-    private void drawMark(Canvas canvas, int kind, float x, float y) {
-        if (x < -20 || x > W + 20 || y < TOP - 20 || y > ACTIONS) return;
-        switch (kind) {
-            case SHADOW -> {
-                dot(canvas, x, y, 17, 0x90000000);
-                dot(canvas, x, y, 11, 0xff14101a);
-                ring(canvas, x, y, 13, 3, RED);
-            }
-            case PORTAL -> {
-                dot(canvas, x, y, 20, 0xa0000000);
-                ring(canvas, x, y, 20, 3, 0xff6b4a7a);
-            }
-            case COUCH -> {
-                fill(canvas, x - 17, y - 11, 34, 22, 6, 0xff2b3a34);
-                line(canvas, x - 17, y - 11, 34, 22, 6, 0xffbfe5d2);
-                dot(canvas, x, y, 4, 0xffbfe5d2);
-            }
-            case CRATE -> {
-                fill(canvas, x - 11, y - 11, 22, 22, 2, 0xff7a5a36);
-                line(canvas, x - 11, y - 11, 22, 22, 2, 0xff2b1f10);
-            }
-            case BOMB -> {
-                dot(canvas, x, y, 10, 0xff5c2c1c);
-                ring(canvas, x, y, 10, 3, 0xffe59a4a);
-            }
-            case TORCH -> dot(canvas, x, y, 7, 0xffffb347);
-            case WEAPON -> {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(5);
-                paint.setColor(0xff2a2118);
-                canvas.drawLine(x - 11, y + 11, x + 11, y - 11, paint);
-                paint.setStrokeWidth(2.5f);
-                paint.setColor(0xffffe2a8);
-                canvas.drawLine(x - 11, y + 11, x + 11, y - 11, paint);
-            }
-            case CHAIN -> {
-                ring(canvas, x, y - 5, 6, 3, 0xff3f4a50);
-                ring(canvas, x, y + 5, 6, 3, 0xff3f4a50);
-            }
-            case LEVER, LEVER3, WALL_LEVER, WALL_LEVER2 -> {
-                fill(canvas, x - 10, y + 3, 20, 9, 3, 0xff3a4b55);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(4);
-                paint.setColor(0xff3a4b55);
-                canvas.drawLine(x, y + 5, x + 9, y - 12, paint);
-                dot(canvas, x + 9, y - 12, 5, 0xff8fd0e8);
-            }
-            default -> { }
-        }
-    }
-
-    private void drawActions(Canvas canvas) {
-        hold(canvas, 30, "CALL YORDA", R1);
-        hold(canvas, 328, "LOOK CLOSER", R2);
-        button(canvas, 626, ACTIONS, 286, 128, "SAVE STATES", false, () -> page(STATES), null);
-        hold(canvas, 924, "PAUSE", START);
-    }
-
-    private void hold(Canvas canvas, float x, String name, int bit) {
-        button(canvas, x, ACTIONS, 286, 128, name, false, () -> game.button(bit, true), () -> game.button(bit, false));
     }
 
     private void drawStates(Canvas canvas) {
@@ -387,7 +171,7 @@ public final class ThorPanelView extends View {
             button(canvas, 790, y + 30, 195, 132, "LOAD", !good || shared, () -> {
                 askedSlot = -1;
                 game.loadState(at);
-                page(MAP);
+                game.hide(); // back to the castle
             }, null);
             button(canvas, 1000, y + 30, 195, 132, asked ? "REPLACE?" : "SAVE", state == null || !state.playing || shared, () -> {
                 if (there && !asked) {
@@ -397,7 +181,7 @@ public final class ThorPanelView extends View {
                 }
                 askedSlot = -1;
                 game.saveState(at);
-                page(MAP);
+                game.hide(); // back to the castle
             }, null);
         }
     }
@@ -626,14 +410,6 @@ public final class ThorPanelView extends View {
         invalidate();
     }
 
-    private void zoomBy(float by) {
-        float next = Math.max(.012f, Math.min(.6f, zoom * by));
-        panX *= next / zoom;
-        panY *= next / zoom;
-        zoom = next;
-        invalidate();
-    }
-
     @SuppressLint("ClickableViewAccessibility")
     @Override public boolean onTouchEvent(MotionEvent event) {
         int at = event.getActionIndex(), id = event.getPointerId(at);
@@ -648,23 +424,8 @@ public final class ThorPanelView extends View {
                     invalidate();
                     return true;
                 }
-                if (page == MAP && y > TOP && y < ACTIONS) {
-                    if (mapFinger < 0) mapFinger = id;
-                    else if (mapFinger2 < 0) mapFinger2 = id;
-                    lastSpan = 0;
-                    lastX = Float.NaN;
-                }
             }
-            case MotionEvent.ACTION_MOVE -> dragMap(event);
-            case MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                let(id);
-                if (id == mapFinger) {
-                    mapFinger = mapFinger2;
-                    mapFinger2 = -1;
-                } else if (id == mapFinger2) mapFinger2 = -1;
-                lastSpan = 0;
-                lastX = Float.NaN;
-            }
+            case MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> let(id);
             case MotionEvent.ACTION_CANCEL -> release();
             default -> { }
         }
@@ -677,27 +438,5 @@ public final class ThorPanelView extends View {
         held[id] = null;
         if (spot.up != null) spot.up.run();
         invalidate();
-    }
-
-    private void dragMap(MotionEvent event) {
-        int one = mapFinger < 0 ? -1 : event.findPointerIndex(mapFinger);
-        if (one < 0) return;
-        int two = mapFinger2 < 0 ? -1 : event.findPointerIndex(mapFinger2);
-        float x = event.getX(one) / scale, y = event.getY(one) / scale;
-        if (two >= 0) {
-            float x2 = event.getX(two) / scale, y2 = event.getY(two) / scale;
-            float span = (float) Math.hypot(x - x2, y - y2);
-            if (lastSpan > 1 && span > 1) zoomBy(span / lastSpan);
-            lastSpan = span;
-            x = (x + x2) / 2;
-            y = (y + y2) / 2;
-        }
-        if (!Float.isNaN(lastX)) {
-            panX += x - lastX;
-            panY += y - lastY;
-            invalidate();
-        }
-        lastX = x;
-        lastY = y;
     }
 }
