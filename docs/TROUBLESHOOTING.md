@@ -1228,7 +1228,7 @@ Keep `ico_pc` and `libSDL3.so.0` in the same folder.
 
 If the AppImage does nothing when you double-click it, first check that it
 may run as a program (right-click, **Properties**; see
-[Install](../README.md#linux-and-steam-deck)). If it still does not start,
+[Install](https://github.com/nathanialf/ico-pc#linux-and-steam-deck)). If it still does not start,
 run it from a terminal with `--appimage-extract-and-run` after the file's
 name: some systems lack a part the AppImage normally uses, and this way
 works without it. Keep the AppImage in a folder you can write to, because
@@ -1295,7 +1295,7 @@ are in [Playing on a Chromebook](CHROMEOS.md).
 
 1. In Desktop Mode, put the AppImage in a folder of its own in your home
    folder and let it run as a program
-   ([how](../README.md#linux-and-steam-deck)), or unpack the
+   ([how](https://github.com/nathanialf/ico-pc#linux-and-steam-deck)), or unpack the
    `-linux.tar.gz` download into a folder there.
 2. Start it (the AppImage, or `ico_pc`) once in Desktop Mode, so it can ask
    for your disc image and set itself up. Or put the image beside it named

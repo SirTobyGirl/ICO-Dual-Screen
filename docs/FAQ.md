@@ -455,12 +455,12 @@ save backup tools make. [How to bring it over](PORTABLE_MODE.md#bring-a-ps2-save
 - Windows and Linux PCs, and the Steam Deck.
 - 64-bit ARM Linux handhelds and boards.
 - Android phones and tablets.
-- Apple-silicon Macs ([how to install](../README.md#mac)).
-- iPhones, through LiveContainer ([how to install](../README.md#iphone)).
+- Apple-silicon Macs ([how to install](https://github.com/nathanialf/ico-pc#mac)).
+- iPhones, through LiveContainer ([how to install](https://github.com/nathanialf/ico-pc#iphone)).
 
 The maintainer has no Apple device, so the Mac and iPhone versions are
 not tested here; problem reports are welcome. The
-[supported platforms table](../README.md#supported-platforms) says what to
+[supported platforms table](https://github.com/nathanialf/ico-pc#supported-platforms) says what to
 download for each and how well it is tested.
 
 ## Does it work on my phone?
@@ -471,7 +471,7 @@ phones can be slow, and on one with Vulkan 1.0 graphics the first start can
 take several minutes. [The Android guide](ANDROID.md) has the details.
 
 On an iPhone with iOS 15 or newer, it runs inside LiveContainer.
-[How to install it](../README.md#iphone).
+[How to install it](https://github.com/nathanialf/ico-pc#iphone).
 
 ## Does it work on my ARM Linux handheld?
 
