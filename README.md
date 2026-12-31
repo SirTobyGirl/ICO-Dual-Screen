@@ -7,6 +7,10 @@ This is an Android build of [ico-pc](https://github.com/nathanialf/ico-pc) by **
 made the PlayStation 2 game run as a normal program. It is not an emulator. The dual-screen work is by **SirTobyGirl**, made with the help of AI
 (Claude Code).
 
+[![Watch the ICO Dual Screen video on YouTube](https://img.youtube.com/vi/bBO2z_EC8c0/maxresdefault.jpg)](https://www.youtube.com/watch?v=bBO2z_EC8c0)
+
+**Video:** [watch it on YouTube](https://www.youtube.com/watch?v=bBO2z_EC8c0). The end shows what is next: *Shadow of the Colossus*.
+
 > Unofficial fan project, not connected to Sony Interactive Entertainment or Team Ico. No game data is included: you need your own disc.
 
 ## What it adds
