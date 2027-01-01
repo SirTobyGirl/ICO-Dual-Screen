@@ -63,6 +63,8 @@ public final class ThorGhosts {
 
     /** The setting; while it is missing the player has not been asked, and the server does as it did before there was a choice. */
     static final String NO_SPOILERS = "spoiler-free";
+    /** The setting beside it: players who are there now wait as the ghosts do. */
+    static final String LIVE_LATE = "live-late";
 
     private static final int VERSION = 1, HELLO = 1, MOVE = 2, MINE = 3, AWAY = 4, WISH = 5, WELCOME = 1, JOIN = 2, LEAVE = 3, STATE = 4, REFUSED = 5;
     private static final int MOVE_SIZE = 24, KEPT = 40, FIGURE = 12, FIGURES = 8;
@@ -186,7 +188,7 @@ public final class ThorGhosts {
         try {
             while (link == to) {
                 Thread.sleep(EVERY_MS);
-                int wish = !prefs.contains(NO_SPOILERS) ? 0 : prefs.getBoolean(NO_SPOILERS, false) ? 1 : 2;
+                int wish = !prefs.contains(NO_SPOILERS) ? 0 : !prefs.getBoolean(NO_SPOILERS, false) ? 2 : prefs.getBoolean(LIVE_LATE, false) ? 1 : 3;
                 if (asks && wish != told) {
                     to.send(new byte[] {WISH, (byte) wish}, 0, 2);
                     told = wish;

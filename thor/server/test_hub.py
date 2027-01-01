@@ -239,6 +239,23 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         a.send(bytes([h.C_WISH, h.AT_ONCE]))
         self.assertEqual((await a.hear(h.S_JOIN))[4], h.PLAYER)
 
+    async def test_players_may_be_the_exception(self):
+        self.hub.shelf.add(walk(1))
+        a, there, player = await self.wishing(h.LATE_GHOSTS, 60)
+        self.assertEqual((await a.hear(h.S_JOIN))[4], h.PLAYER)  # at once
+        self.assertAlmostEqual(player.due, 60)  # a ghost only later
+        a.send(bytes([h.C_WISH, h.NO_SPOILERS]))
+        await a.hear(h.S_LEAVE)
+        a.send(bytes([h.C_WISH, h.LATE_GHOSTS]))
+        self.assertEqual((await a.hear(h.S_JOIN))[4], h.PLAYER)
+        a.send(bytes([h.C_WISH, h.AT_ONCE]))
+        await asyncio.sleep(0.05)
+        player.due = 0.0
+        self.assertEqual((await a.hear(h.S_JOIN))[4], h.GHOST)
+        a.send(bytes([h.C_WISH, h.LATE_GHOSTS]))
+        await a.hear(h.S_LEAVE)
+        self.assertEqual((len(player.met), player.ghosts), (1, {}))  # the ghost went, the player stays
+
     async def test_an_app_that_does_not_ask_meets_others_as_before(self):
         self.hub.shelf.stays[9] = [20, 20]
         one, two = await self.app("/rooms", HELLO, move()), await self.app("/rooms", HELLO)

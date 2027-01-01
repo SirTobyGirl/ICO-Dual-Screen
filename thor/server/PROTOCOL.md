@@ -16,7 +16,7 @@ sends the first message; version is 1 on both paths.
 | 2 | move | MOVE, at most 15 a second |
 | 3 | my walks | u32 each: numbers of kept walks that are the player's own, so that they are not shown to them |
 | 4 | away | in a scene, a menu or a game together: others no longer see the player, and nothing is sent to them |
-| 5 | wish | u8 1 no spoilers, 2 others at once. Only to a server that said it takes this; at any time, the last one holds |
+| 5 | wish | u8 1 no spoilers, 2 others at once, 3 no spoilers but players who are there at once. Only to a server that said it takes this; at any time, the last one holds |
 
 | To the app | | |
 |---|---|---|
@@ -51,7 +51,7 @@ without scenes and pauses, 10 minutes at most (`stays.json`: rooms and seconds o
 | The next | the same again | half the usual stay, 5 to 45 seconds | 5 seconds |
 | Which | any | the slowest first | any |
 | How much of it | all | not the last 15 metres before the place it ends at, as that is mostly the way out | all |
-| Players who are there | at once | after the same wait as the first walk | at once |
+| Players who are there | at once | after the same wait as the first walk; with wish 3 at once | at once |
 
 ## The game together
 

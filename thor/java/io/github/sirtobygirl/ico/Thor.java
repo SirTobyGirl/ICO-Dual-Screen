@@ -260,6 +260,16 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         // Nothing is sent before the player has answered the one question about it (question()).
         own(ThorFamily.ONLINE, "ghosts", false, () -> !server.isEmpty(), on -> haunt());
         own(ThorFamily.SPOILERS, ThorGhosts.NO_SPOILERS, false, () -> !server.isEmpty() && prefs.getBoolean("ghosts", false), on -> {});
+        settings.add(new ThorPanelView.Setting() {
+            @Override public String name() { return ThorFamily.LIVE; }
+            @Override public String value() { return prefs.getBoolean(ThorGhosts.LIVE_LATE, false) ? "After the wait" : "Right away"; }
+            @Override public void step(int direction) {
+                prefs.edit().putBoolean(ThorGhosts.LIVE_LATE, !prefs.getBoolean(ThorGhosts.LIVE_LATE, false)).apply();
+            }
+            @Override public boolean there() { // otherwise they always come at once
+                return !server.isEmpty() && prefs.getBoolean("ghosts", false) && prefs.getBoolean(ThorGhosts.NO_SPOILERS, false);
+            }
+        });
         press(ThorFamily.FOLDER, () -> saves.enabled() ? saves.status() : "Choose a folder", () -> true, () -> {
             if (saves.enabled()) saves.syncAsync(); else saves.pick();
         });

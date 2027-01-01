@@ -46,7 +46,8 @@ C_HELLO, C_MOVE, C_MINE, C_AWAY, C_WISH = 1, 2, 3, 4, 5  # from the app
 S_WELCOME, S_JOIN, S_LEAVE, S_STATE, S_REFUSED = 1, 2, 3, 4, 5  # to the app
 REFUSED_VERSION, REFUSED_FULL, REFUSED_CODE = 1, 2, 3
 PLAYER, GHOST = 0, 1  # what a join is of
-UNASKED, NO_SPOILERS, AT_ONCE = 0, 1, 2  # how a player wants to meet others; an app that doesn't ask gets the first
+UNASKED, NO_SPOILERS, AT_ONCE, LATE_GHOSTS = 0, 1, 2, 3  # how a player wants to meet others; an app that doesn't ask gets the first
+SPOILER_FREE = (NO_SPOILERS, LATE_GHOSTS)  # ghosts come late; with the second, players who are there are seen at once all the same
 KNOWS = 1  # at the end of a welcome: this server takes C_WISH, which an older one hangs up on
 SOON, NEXT = 1.0, 5.0  # seconds until the first ghost for those who want them at once, and between two
 MOVE = struct.Struct("<3fBBBB3hH")  # place, turn (256 a full one), how, room, speed, Yorda from him, the clock (50 a second)
@@ -124,12 +125,12 @@ class Player:
         self.ghosts: dict[bytes, Ghost] = {}  # everybody has their own: how long they have been there differs
         self.shown: deque[bytes] = deque(maxlen=CAPACITY)
         self.wish = UNASKED
-        self.been: Counter[int] = Counter()  # seconds in each room since connecting, for NO_SPOILERS: coming back is no new start
+        self.been: Counter[int] = Counter()  # seconds in each room since connecting, for SPOILER_FREE: coming back is no new start
         self.met: set[bytes] = set()  # who in the group has been shown to them
 
     def first(self, shelf: Shelf) -> float:
         """The stay at which the first ghost comes, in the room they are in."""
-        if self.wish == NO_SPOILERS:
+        if self.wish in SPOILER_FREE:
             return max(0.0, shelf.alone(self.room) - self.been[self.room])
         return SOON if self.wish == AT_ONCE else shelf.wait(self.room)
 
@@ -160,6 +161,7 @@ class Player:
         if not self.open(shelf):
             for number in list(self.met):
                 self.part(number)
+        if wish in SPOILER_FREE and self.been[self.room] < shelf.alone(self.room):
             for number in list(self.ghosts):
                 self.dismiss(number)
 
@@ -192,12 +194,12 @@ class Player:
         if len(self.ghosts) < room and self.stay >= self.due:
             here = {g.walk.number for g in self.ghosts.values()}
             if not (one := shelf.pick(self.room, here | self.mine, set(self.shown), PLACE.unpack_from(self.move)[:3],
-                                         self.wish != NO_SPOILERS)):
+                                         self.wish not in SPOILER_FREE)):
                 self.due = self.stay + AGAIN  # nobody came by here: perhaps where they go next
             else:
                 self.due = self.stay + (NEXT if self.wish == AT_ONCE else shelf.wait(self.room))
                 walk, start = one
-                ghost = Ghost(number(), walk, now, start, walk.ending if self.wish == NO_SPOILERS else None)
+                ghost = Ghost(number(), walk, now, start, walk.ending if self.wish in SPOILER_FREE else None)
                 self.ghosts[ghost.id] = ghost
                 self.shown.append(walk.number)
                 self.send(ghost.card())
@@ -478,7 +480,7 @@ class Hub:
                 if not self.own_ghosts:
                     player.mine |= {rest[i : i + 4] for i in range(0, len(rest), 4)}
             elif kind == C_WISH:
-                if len(rest) != 1 or rest[0] not in (NO_SPOILERS, AT_ONCE):
+                if len(rest) != 1 or rest[0] not in (NO_SPOILERS, AT_ONCE, LATE_GHOSTS):
                     raise Bad("wish")
                 player.wishes(rest[0], self.shelf)
             else:

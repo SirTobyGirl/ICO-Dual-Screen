@@ -63,7 +63,7 @@ public final class ThorButtons {
         page.addView(words(context, "How should ghosts appear?", 24, 0xffe8dcc0));
         page.addView(choice(context, "SPOILER-FREE", "They come later, the slowest first,\nso that you can solve a room yourself.", 0xffe8dcc0, view -> answer.accept(true)));
         page.addView(choice(context, "RIGHT AWAY", "They walk with you from the moment you enter.\nThey may show you the way.", 0xffe8dcc0, view -> answer.accept(false)));
-        page.addView(words(context, "You can change this in Settings.", 16, 0xffa8a090));
+        page.addView(words(context, "Players who are there now still appear at once.\nYou can change both in Settings.", 16, 0xffa8a090));
         return page;
     }
 

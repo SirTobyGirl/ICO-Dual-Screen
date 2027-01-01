@@ -50,7 +50,7 @@ public final class Look implements ThorPanelView.Game {
 
     public List<ThorPanelView.Setting> settings() {
         List<ThorPanelView.Setting> rows = new ArrayList<>();
-        String[][] all = {{ThorFamily.CRASH, "From 25 Dec 02:25", "x"}, {ThorFamily.FOLDER, "Choose a folder", "x"}, {ThorFamily.ONLINE, "On"}, {ThorFamily.SPOILERS, "On"},
+        String[][] all = {{ThorFamily.CRASH, "From 25 Dec 02:25", "x"}, {ThorFamily.FOLDER, "Choose a folder", "x"}, {ThorFamily.ONLINE, "On"}, {ThorFamily.SPOILERS, "On"}, {ThorFamily.LIVE, "Right away"},
                 {ThorFamily.ALIGN, "Start", "x"}, {ThorFamily.HIDE, "On"}, {ThorFamily.LIGHTS, "On"}, {ThorFamily.BUTTONS, "Coloured"},
                 {ThorFamily.FOLDER_STOP, "Stop", "x"}, {ThorFamily.UPDATES, "On"}, {ThorFamily.FEEDBACK, "Open the form", "x"}};
         for (String[] one : all) rows.add(new ThorPanelView.Setting() {
