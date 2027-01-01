@@ -248,8 +248,9 @@ class WalkTest(unittest.TestCase):
             again = walks.Shelf(folder, 2)
             self.assertEqual([w.number for w in again.rooms[9]], [struct.pack("<I", n) for n in (1, 2)])
             self.assertEqual(again.rooms[9][0].steps[5][1], walk(1).steps[5][1])
-            self.assertEqual(again.pick(10, set(), {struct.pack("<I", 7)}).number, struct.pack("<I", 7))
-            self.assertIsNone(again.pick(11, set(), set()))
+            at = walk(7).places[0]
+            self.assertEqual(again.pick(10, set(), {struct.pack("<I", 7)}, at)[0].number, struct.pack("<I", 7))
+            self.assertIsNone(again.pick(11, set(), set(), at))
 
     def test_the_wait_follows_the_room(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -263,10 +264,32 @@ class WalkTest(unittest.TestCase):
             for seconds in (4, 5, 100, 1, 9999):  # run through, and one who went for tea; 1 is no stay
                 shelf.stayed(9, seconds)
             self.assertEqual(shelf.stays[9], [15, 15, 4, 5, 100, 600])
-            self.assertAlmostEqual(shelf.wait(9), (15 + 100 + 600) / 3 / 2)
+            self.assertEqual(shelf.wait(9), walks.WAIT_MOST)  # not half of (15 + 100 + 600) / 3
             self.assertEqual(walks.Shelf(folder).stays, shelf.stays)
             (Path(folder) / "stays.json").write_text("[no")
             self.assertEqual(walks.Shelf(folder).stays, {})
+
+    def test_a_ghost_passes_where_the_player_is(self):
+        def along(number, height):  # 60 seconds, 150 units a second
+            return walks.Walk(struct.pack("<I", number), b"\0\0", [(i / 5, h.MOVE.pack(0, height, i * 30.0, 0, 1, 5, 0, 0, 0, 0, 0)) for i in range(301)])
+
+        shelf = walks.Shelf()
+        shelf.put(along(1, 0.0))
+        shelf.put(along(2, -5300.0))  # the same room's other floor
+        for _ in range(20):
+            self.assertEqual(shelf.pick(5, set(), set(), (0, 0, 6000))[0].number, struct.pack("<I", 1))
+        self.assertIsNone(shelf.pick(5, set(), set(), (0, -2500, 6000)))  # between the floors: nobody
+        self.assertIsNone(shelf.pick(5, set(), set(), (5000, 0, 6000)))  # the same floor, far off
+        one, start = shelf.pick(5, set(), set(), (0, 0, 6000))
+        self.assertAlmostEqual(one.steps[start][0], 40 - walks.LEAD, 0)  # on its way to them, not at the far door
+        ghost = h.Ghost(b"\0\0", one, 1000.0, start)
+        self.assertEqual(walks.PLACE.unpack_from(ghost.advance(1000.0))[2], one.places[start][2])
+        self.assertFalse(ghost.done(1020.0))
+        ghost.advance(1029.0)
+        self.assertTrue(ghost.done(1031.0))
+        _, start = shelf.pick(5, set(), set(), (0, 0, 9000))  # at its end: still some way to go
+        self.assertGreaterEqual(60 - one.steps[start][0], walks.LEFT)
+        self.assertEqual(shelf.pick(5, set(), set(), (0, 0, 0))[1], 0)
 
     def test_another_room_ends_a_walk_and_stands_are_short(self):
         r = walks.Recorder()

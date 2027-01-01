@@ -6,13 +6,14 @@ From Colossus-Dual-Screen's server (the same author), by rooms instead of one la
 from __future__ import annotations
 
 import json
+import math
 import os
 import random
 import struct
 import sys
 from pathlib import Path
 
-KEEP = 12  # the newest walks of a room
+KEEP = 24  # the newest walks of a room: some rooms have parts far from each other, each wants a few
 LONGEST = 180.0  # seconds of one walk
 PAUSE = 3.0  # a longer stand becomes this
 SHORTEST = 8.0  # seconds, and
@@ -22,7 +23,11 @@ JUMP = 1500.0  # further between two moves is a load, not walking
 VISITS = 30  # stays in a room that are remembered, the newest
 VISIT_SHORTEST, VISIT_LONGEST = 3.0, 600.0  # seconds: less is no stay, more counts as this
 WAIT = 0.5  # of a room's usual stay, before a ghost comes
-WAIT_LEAST = 5.0  # seconds
+WAIT_LEAST, WAIT_MOST = 5.0, 45.0  # seconds
+NEAR, LEVEL = 1500.0, 400.0  # units across and up or down: a walk that comes no closer to a player is not one they would see
+LEAD = 8.0  # seconds before its closest a ghost begins
+APART = 400.0  # units: nor does it begin nearer than this, if the walk has such a place
+LEFT = 5.0  # seconds of walk there must be from there
 MAGIC = b"IDW1"
 HEAD = struct.Struct("<4s4s2sH")  # magic, number, name, steps
 STEP = struct.Struct("<H24s")  # milliseconds since the last one, a move
@@ -38,6 +43,21 @@ class Walk:
         self.number, self.name = number, name
         self.steps = steps  # when, in seconds from the start, and the move
         self.room = room_of(steps[0][1])
+        self.places = [PLACE.unpack_from(move)[:3] for _, move in steps]
+
+    def begin(self, at: tuple[float, float, float]) -> int | None:
+        """The step to begin with so that somebody at this place sees it pass; None when it stays too far away. Rooms with one number can
+        have parts that don't see each other: the warehouse's two floors are 50 metres apart."""
+        far = [math.hypot(x - at[0], z - at[2]) if abs(y - at[1]) <= LEVEL else math.inf for x, y, z in self.places]
+        last = self.steps[-1][0]
+        near = [i for i, d in enumerate(far) if d <= NEAR]
+        if not near:
+            return None
+        closest = min(near, key=far.__getitem__)
+        start = closest
+        while start and (self.steps[closest][0] - self.steps[start][0] < LEAD or far[start] < APART or last - self.steps[start][0] < LEFT):
+            start -= 1
+        return start
 
     def pack(self) -> bytes:
         out, last = [HEAD.pack(MAGIC, self.number, self.name, len(self.steps))], 0
@@ -154,8 +174,9 @@ class Shelf:
         only run through a room they know. Before anyone has gone on from there: the longest kept walk."""
         stays = sorted(self.stays.get(room, ()))
         longer = stays[len(stays) // 2 :] or [max((w.steps[-1][0] for w in self.rooms.get(room, ())), default=0.0)]
-        return max(WAIT_LEAST, WAIT * sum(longer) / len(longer))
+        return min(WAIT_MOST, max(WAIT_LEAST, WAIT * sum(longer) / len(longer)))
 
-    def pick(self, room: int, never: set[bytes], rather_not: set[bytes]) -> Walk | None:
-        there = [w for w in self.rooms.get(room, ()) if w.number not in never]
-        return random.choice([w for w in there if w.number not in rather_not] or there) if there else None
+    def pick(self, room: int, never: set[bytes], rather_not: set[bytes], at: tuple[float, float, float]) -> tuple[Walk, int] | None:
+        """A walk that passes the player's place, and the step to begin with."""
+        there = [(w, start) for w in self.rooms.get(room, ()) if w.number not in never and (start := w.begin(at)) is not None]
+        return random.choice([one for one in there if one[0].number not in rather_not] or there) if there else None

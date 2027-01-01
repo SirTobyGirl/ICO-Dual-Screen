@@ -24,13 +24,14 @@ import sys
 import time
 from collections import Counter, deque
 
-from walks import KEEP, Recorder, Shelf, Walk, room_of
+from walks import KEEP, PLACE, Recorder, Shelf, Walk, room_of
 
 VERSION = 1
 CAPACITY = 8  # players and ghosts in one group
 CROWD = 6  # players a group gets
 GHOSTS = 4  # at most, however empty the group is
 TICK = 0.2  # seconds between states
+AGAIN = 3.0  # seconds until a ghost is looked for again where no walk passes
 HELLO_SECONDS = 5  # to say who you are after connecting
 SILENT_SECONDS = 25  # without a message, then the player is gone
 RATE, BURST = 15.0, 40.0  # messages a second, and how many at once
@@ -146,10 +147,13 @@ class Player:
         while len(self.ghosts) > room:
             self.dismiss(next(iter(self.ghosts)))
         if len(self.ghosts) < room and self.stay >= self.due:
-            self.due = self.stay + shelf.wait(self.room)
             here = {g.walk.number for g in self.ghosts.values()}
-            if walk := shelf.pick(self.room, here | self.mine, set(self.shown)):
-                ghost = Ghost(number(), walk, now)
+            if not (one := shelf.pick(self.room, here | self.mine, set(self.shown), PLACE.unpack_from(self.move)[:3])):
+                self.due = self.stay + AGAIN  # nobody came by here: perhaps where they go next
+            else:
+                self.due = self.stay + shelf.wait(self.room)
+                walk, start = one
+                ghost = Ghost(number(), walk, now, start)
                 self.ghosts[ghost.id] = ghost
                 self.shown.append(walk.number)
                 self.send(ghost.card())
@@ -158,8 +162,8 @@ class Player:
 class Ghost:
     """A walk being shown."""
 
-    def __init__(self, number: bytes, walk: Walk, now: float):
-        self.id, self.walk, self.began, self.at = number, walk, now, 0
+    def __init__(self, number: bytes, walk: Walk, now: float, start: int = 0):
+        self.id, self.walk, self.began, self.at = number, walk, now - walk.steps[start][0], start
         self.move: bytes | None = None
 
     def card(self) -> bytes:

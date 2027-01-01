@@ -31,12 +31,16 @@ three i16 from him to Yorda, u16 the sender's clock (50 a second). Nothing of th
 There is no text: a name is two numbers which the app turns into words. The server drops a connection whose message has the wrong size,
 a number out of range, or that sends too much.
 
-**Kept walks** (`walks.py`): one room each, at least 8 seconds and about 15 metres, at most 3 minutes, the newest 12 of a room. They hold
+**Kept walks** (`walks.py`): one room each, at least 8 seconds and about 15 metres, at most 3 minutes, the newest 24 of a room. They hold
 places, not whose they were.
+
+**Which, and from where:** only a walk that comes within about 15 metres of the player, on their level, and it begins about 8 seconds before it is
+closest, not at the door. One room number can have parts that don't see each other (the warehouse's two floors are some 50 metres apart). When no kept
+walk passes by, it looks again every 3 seconds.
 
 **When they come:** each player has the room to themselves first; then walks come one by one, with the same wait before each. The wait is half the
 room's usual stay, 5 seconds at least. The usual stay is the average of the longer half of the last 30, counted until the player goes on to another room,
-without scenes and pauses, 10 minutes at most (`stays.json`: rooms and seconds only). Without any yet: the longest kept walk. Nobody meets their own walks.
+without scenes and pauses, 10 minutes at most (`stays.json`: rooms and seconds only). Without any yet: the longest kept walk. Never more than 45 seconds. Nobody meets their own walks.
 
 ## The game together
 
