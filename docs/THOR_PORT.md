@@ -145,6 +145,7 @@ blur **on**, as on the Thor. Open: water below the hinge can show upright stripe
 
 ## Before the game, and releases
 
+- **Android's bars** are hidden by `ThorBars`, again at every return to the front; SDL's own way can't hide them twice. Seen without it: the swipe line and a shrunken picture, started from Cocoon.
 - The icon opens `ThorGate`, before the game's libraries load. Upstream's `IcoActivity` has no icon of its own and can't be started from outside: tests start
   `io.github.sirtobygirl.ico/.ThorGate`.
 - A crash is asked about once. The report is the reason Android gives and the start and end of `logs/ico-pc.log`, with the device's folders taken out; never a

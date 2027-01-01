@@ -57,6 +57,7 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
 
     /** From IcoActivity.onCreate. */
     public static void begin(Activity activity) {
+        ThorBars.hide(activity);
         running = new Thor(activity);
         activity.getApplication().registerActivityLifecycleCallbacks(running);
     }
