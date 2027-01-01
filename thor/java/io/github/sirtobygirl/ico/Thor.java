@@ -39,6 +39,7 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
     private final ThorTogether together;
     private final ThorGhosts ghosts;
     private final ThorCrash crash;
+    private final ThorMemory memory;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable look = this::look;
     private final float[] values = new float[ThorState.VALUES];
@@ -71,6 +72,7 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         prefs = activity.getSharedPreferences("thor-settings", Context.MODE_PRIVATE);
         crash = new ThorCrash(activity, prefs, files);
         ThorDriver.unpack(activity, prefs);
+        memory = new ThorMemory(activity);
         lights = new ThorLights(activity.getApplicationContext(), activity.getFilesDir());
         saves = new ThorSaveSync(activity, files);
         server = ThorConfig.server(activity);
@@ -86,6 +88,7 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
     private void look() {
         if (!resumed) return;
         handler.postDelayed(look, LOOK_MS);
+        memory.look();
         if (!bridge) return;
         long begin = System.nanoTime();
         String room;
@@ -362,6 +365,7 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
     @Override public void onActivityDestroyed(Activity which) {
         if (which != activity) return;
         activity.getApplication().unregisterActivityLifecycleCallbacks(this);
+        memory.gone();
         lights.close();
         if (together != null) together.leave();
         if (running == this) running = null;

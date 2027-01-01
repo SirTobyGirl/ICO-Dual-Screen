@@ -11,7 +11,7 @@ marked `THOR:`. App id `io.github.sirtobygirl.ico`, so it installs beside upstre
 | Reading the game | `thor/native/thor_live.c`, `thor_android.c` | Runs on the Thor |
 | Saving a state from the panel | `thor_android.c` | Not seen to work yet |
 | Stick lights, save folder, updater | `ThorLights`, `ThorSaveSync`, `ThorUpdater` | Compiled, not tried on the Thor |
-| Turnip, the open graphics driver, in the app | `thor/turnip`, `thor_driver.c`, `ThorDriver` | Compiled, not tried on the Thor |
+| Turnip, the open graphics driver, in the app | `thor/turnip`, `thor_driver.c`, `thor_driver_rule.h`, `ThorDriver`, `ThorMemory` | Compiled, not tried on the Thor |
 | The picture carried on to the lower screen | `thor/render/thor_view.c` (drawing), `thor_lower.c` (showing) | Drawing proven on the PC; showing not tried |
 | Lining the screens up | `AlignActivity`, `ThorFit` | Compiled |
 | Button prompts as caps in the handheld's colours | `thor/native/thor_buttons.c`, `ThorButtons` | Drawn on the PC, not seen in the game |
@@ -89,6 +89,12 @@ Windmill, standing, Qualcomm's own driver, 1920x1080, no anti-aliasing: 59.8 to 
 **Memory on Qualcomm's own driver:** every graphics pipeline keeps about 24 MB there (135 of them: 3.3 to 5 GB), until Android ends
 apps or the device hangs. That is upstream's issue 215. Turnip has no such cost by the pipeline count alone, so it is our default;
 this is still to be shown on the Thor. **Do not run long tests on the built-in driver:** one hung the Thor on 2026-12-25.
+
+Upstream gives a driver up after one start that ended before 300 pictures, also when the player only closed the game early; a player
+was left on the built-in driver that way, or so it looks (report DSWHR, build 13166: 5 GB, ended by Android). Ours gets three such starts
+in a row, comes back with every update, and when the settings are lost (`thor_driver_rule.h`, test `thor/tools/driver_rule_test.c`).
+The log's line "thor: graphics driver" says why a start has the driver it has. `ThorMemory` warns at 2 GB of graphics memory and
+closes the game at 45 % of the handheld's memory. Neither has been seen on a Thor yet.
 
 ## Playing together
 

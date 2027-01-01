@@ -36,8 +36,10 @@
 /* presents before the trial marker goes */
 #define TRIAL_PRESENTS 300u
 
+/* THOR: here the driver is ours, not one the player chose */
 static const char k_failed_box[] =
-    "The graphics driver you chose did not start. The game uses the phone's own driver.";
+    "The game's graphics driver did not start. The game now uses the handheld's own, which needs "
+    "much more memory. Please save often.";
 
 /* --- the drivers folder and the list ----------------------------------------- */
 
@@ -341,7 +343,7 @@ int ico_gpu_driver_android_start(void)
 {
     char hookDir[1024], driverDir[1200], tmpDir[1024];
     const char *root = driver_root();
-    thor_driver_offer(root); /* THOR: the app's own Turnip, the first time */
+    thor_driver_offer(root); /* THOR: the app's own Turnip */
     const char *want = ico_config_get_string(KEY_DRIVER, "");
 
     rhi_set_vulkan_loader(NULL);
