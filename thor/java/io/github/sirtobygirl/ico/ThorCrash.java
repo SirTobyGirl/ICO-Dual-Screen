@@ -36,6 +36,7 @@ import org.json.JSONObject;
  * page can share the last report by hand too.
  */
 final class ThorCrash {
+    private static final String GRAPHICS = "the graphics driver stopped responding";
     private static final int LOG_HEAD = 16 * 1024, LOG_TAIL = 96 * 1024;
     private final Activity activity;
     private final SharedPreferences prefs;
@@ -47,23 +48,26 @@ final class ThorCrash {
         this.prefs = prefs;
         report = new File(activity.getFilesDir(), "thor-crash.txt");
         facts = new File(activity.getFilesDir(), "thor-crash.json"); // there while the report waits for an answer
-        if (Build.VERSION.SDK_INT < 30) return; // Android does not say before 11
         // The build that crashed is the one that ran last, not one installed since.
         int now = ThorConfig.build(activity), crashed = prefs.getInt("last-build", now);
         if (now != crashed || !prefs.contains("last-build")) prefs.edit().putInt("last-build", now).apply();
         try {
-            ApplicationExitInfo end = last();
-            if (end == null || end.getTimestamp() <= prefs.getLong("last-end", 0)) return;
-            prefs.edit().putLong("last-end", end.getTimestamp()).apply();
-            String reason = reason(end);
+            // Left by the game when the graphics driver stopped: it then closes by itself, which is no crash to Android.
+            boolean graphics = new File(files, ThorConfig.STOPPED).delete();
+            ApplicationExitInfo end = Build.VERSION.SDK_INT < 30 ? null : last(); // Android does not say before 11
+            if (end != null && end.getTimestamp() <= prefs.getLong("last-end", 0)) end = null;
+            if (end != null) prefs.edit().putLong("last-end", end.getTimestamp()).apply();
+            String reason = graphics ? GRAPHICS : end == null ? null : reason(end);
             if (reason == null) return;
+            long when = end == null ? new File(files, ThorConfig.LOG).lastModified() : end.getTimestamp();
             String text = ThorConfig.NAME + " crash report\n" + "build: " + crashed + "\n" + Build.MANUFACTURER + " "
                     + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n"
-                    + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date(end.getTimestamp())) + "\n" + reason + ", status "
-                    + end.getStatus() + ": " + end.getDescription() + "\nmemory " + end.getPss() / 1024 + " MB\n\n--- the game's log ---\n"
+                    + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date(when)) + "\n" + reason
+                    + (end == null ? "" : ", status " + end.getStatus() + ": " + end.getDescription() + "\nmemory " + end.getPss() / 1024 + " MB")
+                    + "\n\n--- the game's log ---\n"
                     + log(new File(files, ThorConfig.LOG), files);
             Files.write(report.toPath(), text.getBytes(StandardCharsets.UTF_8));
-            if (sent(end)) Files.write(facts.toPath(), facts(end, crashed).toString(2).getBytes(StandardCharsets.UTF_8));
+            if (graphics || sent(end)) Files.write(facts.toPath(), facts(end, crashed, graphics).toString(2).getBytes(StandardCharsets.UTF_8));
             Log.i(ThorConfig.TAG, "the game ended: " + reason);
         } catch (IOException | JSONException | RuntimeException error) {
             Log.w(ThorConfig.TAG, "crash report", error);
@@ -97,13 +101,19 @@ final class ThorCrash {
     private static boolean sent(ApplicationExitInfo end) { return end.getReason() != ApplicationExitInfo.REASON_EXIT_SELF; }
 
     /** What the collector sorts reports by; the names are Android's. */
-    private static JSONObject facts(ApplicationExitInfo end, int build) throws JSONException {
+    private static JSONObject facts(ApplicationExitInfo end, int build, boolean graphics) throws JSONException {
         JSONObject out = new JSONObject();
         out.put("app", ThorConfig.REPORT_APP);
         out.put("build", build);
         boolean named = Build.MODEL.toLowerCase(Locale.ROOT).startsWith(Build.MANUFACTURER.toLowerCase(Locale.ROOT));
         out.put("device", cut(named ? Build.MODEL : Build.MANUFACTURER + " " + Build.MODEL, 80));
         out.put("android", cut(Build.VERSION.RELEASE, 40));
+        if (end != null) {
+            out.put("exit_status", end.getStatus());
+            out.put("exit_time", end.getTimestamp());
+            out.put("exit_rss_kb", Math.max(0, end.getRss()));
+        }
+        if (graphics) return out.put("exit_reason", "OTHER").put("exit_description", GRAPHICS);
         out.put("exit_reason", switch (end.getReason()) {
             case ApplicationExitInfo.REASON_CRASH -> "CRASH";
             case ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE";
@@ -114,9 +124,6 @@ final class ThorCrash {
             case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE";
             default -> "OTHER";
         });
-        out.put("exit_status", end.getStatus());
-        out.put("exit_time", end.getTimestamp());
-        out.put("exit_rss_kb", Math.max(0, end.getRss()));
         if (end.getDescription() != null) out.put("exit_description", cut(end.getDescription(), 300));
         return out;
     }

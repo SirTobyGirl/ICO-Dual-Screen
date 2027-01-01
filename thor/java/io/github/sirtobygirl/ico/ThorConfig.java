@@ -36,6 +36,8 @@ final class ThorConfig {
     static final Pattern SAVES = Pattern.compile("B[A-Z]{5}-\\d{5}\\w*");
     /** The game's log inside the app's files folder; its end goes into a crash report. */
     static final String LOG = "logs/ico-pc.log";
+    /** What the game leaves there when the graphics driver stopped (thor_graphics_stopped in thor.h). */
+    static final String STOPPED = "logs/thor-graphics-stopped";
 
     private ThorConfig() {}
 

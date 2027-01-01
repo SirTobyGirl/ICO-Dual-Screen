@@ -9,6 +9,13 @@
 
 struct IcoVirtualPad;
 
+/* where upstream's messages send a player who has a problem */
+#ifdef __ANDROID__
+#define THOR_ISSUES "github.com/SirTobyGirl/ICO-Dual-Screen/issues"
+#else
+#define THOR_ISSUES "github.com/nathanialf/ico-pc/issues"
+#endif
+
 #ifdef __ANDROID__
 #ifdef __cplusplus
 extern "C" {
@@ -26,6 +33,10 @@ extern float thor_fog_distance;
 void thor_mode_first(void);
 /* gpu_driver_android.c, before the driver is chosen; root is its folder */
 void thor_driver_offer(const char *root);
+/* window_host.c and diag_host.c, when the graphics driver has stopped: the
+   game closes itself then, which Android does not count as a crash, so this
+   leaves word for ThorCrash.java. A file write only; any thread. */
+void thor_graphics_stopped(void);
 #ifdef __cplusplus
 }
 #endif
@@ -42,6 +53,10 @@ static inline void thor_host_poll(void)
     if (getenv("ICO_THOR_FOG")) {
         thor_fog_distance = strtof(getenv("ICO_THOR_FOG"), NULL);
     }
+}
+
+static inline void thor_graphics_stopped(void)
+{
 }
 
 static inline void thor_pad_merge(struct IcoVirtualPad *v)

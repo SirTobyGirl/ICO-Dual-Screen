@@ -1137,7 +1137,7 @@ const char *ico_gpu_driver_android_box_text(void)
                  "ICO could not start the game's graphics with this device's driver.\n\n"
                  "Graphics driver packages need Android 9 or later, so there is no other "
                  "driver to try on this device. Please send the log file (ico-pc.log in the "
-                 "game's logs folder) with a report at github.com/nathanialf/ico-pc/issues.");
+                 "game's logs folder) with a report at " THOR_ISSUES ".");
         return box;
     }
     snprintf(box, sizeof(box),

@@ -52,6 +52,7 @@
 #include "rd_passring.h"
 #include "report.h"
 #include "bugreport_words.h" /* Android's end box: the phone's own bug report */
+#include "../../thor/native/thor.h" /* THOR: */
 #include "rhi_pass_crumb.h"
 #include "sched.h"
 #include "slice_watch.h" /* a game thread's long slice sampled */
@@ -4777,12 +4778,12 @@ static void report_box(char *box, size_t size, const char *box_text)
 {
     if (report_name[0] != '\0') {
         snprintf(box, size,
-                 "%s\n\nPlease report it at github.com/nathanialf/ico-pc/issues and attach the "
+                 "%s\n\nPlease report it at " THOR_ISSUES " and attach the "
                  "newest file in logs that starts with report- (this time: %s). The log is:\n%s",
                  box_text, report_name, ico_diag_log_path());
     } else {
         snprintf(box, size,
-                 "%s\n\nPlease report it at github.com/nathanialf/ico-pc/issues and attach "
+                 "%s\n\nPlease report it at " THOR_ISSUES " and attach "
                  "the logs folder, the one that holds the log. The log is:\n%s",
                  box_text, ico_diag_log_path());
     }
@@ -5683,6 +5684,7 @@ static void watchdog_fire(const char *reason)
            dump when none was noted */
         void (*dump)(void) = gpu_dump_fn;
         loss_hang = 1;
+        thor_graphics_stopped(); /* THOR: the next start offers a report */
         if (reset_stop) {
             /* no pass ring and no loss dump: the run ends before the device
                does (a loss without a dump for the next start) */
@@ -5736,11 +5738,11 @@ static void watchdog_fire(const char *reason)
                        "another way."
                  : pipe_stall ? "The graphics driver stopped while preparing the graphics, so "
                                 "the game has to close.\n\nIf this happens at every start, "
-                                "please report it at github.com/nathanialf/ico-pc/issues."
+                                "please report it at " THOR_ISSUES "."
                  : hang ? "The graphics driver stopped responding while the game was drawing, "
                           "so the game has to close.\n\nStart the game again. If this "
                           "happens every time at the same place, please report it at "
-                          "github.com/nathanialf/ico-pc/issues."
+                          THOR_ISSUES "."
                         : "ICO stopped responding, so it has to close.",
                  note != NULL && note[0] != '\0' ? "\n\n" : "", note != NULL ? note : "");
         if (note != NULL && note[0] != '\0') {

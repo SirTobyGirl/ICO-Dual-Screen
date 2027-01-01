@@ -113,6 +113,7 @@
 #include "window_gfx_restart.h" /* Android's switch by a restart, the OpenGL ES probe */
 #include "state.h"              /* save states: the shortcuts and the picture */
 #include "exit_bus.h"           /* the quit's kind; SDL's quit signals watched (Linux) */
+#include "../../thor/native/thor.h" /* THOR: */
 #ifdef __ANDROID__
 #include "bugreport_words.h"
 #include "android/gpu_driver_android.h"
@@ -3309,6 +3310,7 @@ static int device_lost_quit(void)
         fprintf(stderr, "window: the graphics device was lost; quitting\n");
 #ifdef __ANDROID__
         ico_gpu_driver_android_device_lost(); /* a package's first 30 s count as a crash in it */
+        thor_graphics_stopped();              /* THOR: the next start offers a report */
 #endif
         {
             /* issue 95: Mali's loss came from index spans past 2^24 - 1 */
@@ -3350,8 +3352,9 @@ static int device_lost_quit(void)
             snprintf(text, sizeof(text),
                      "The graphics driver stopped responding while the game was drawing, so the "
                      "game has to close. Your last save is kept.\n\nStart the game again. If "
+                     "it asks to send a crash report, please do: that helps to fix it. If " /* THOR: */
                      "this happens every time at the same place, please report it at "
-                     "github.com/nathanialf/ico-pc/issues and attach the newest file in logs "
+                     THOR_ISSUES " and attach the newest file in logs "
                      "that starts with report- (this time: %s): it shows what was being drawn.",
                      report);
         } else if (dumpName[0] != '\0') {
@@ -3364,7 +3367,7 @@ static int device_lost_quit(void)
                      "The graphics driver stopped responding while the game was drawing, so the "
                      "game has to close. Your last save is kept.\n\nStart the game again. If "
                      "this happens every time at the same place, please send the log file%s%s%s%s "
-                     "with a report at github.com/nathanialf/ico-pc/issues: %s what was being "
+                     "with a report at " THOR_ISSUES ": %s what was being "
                      "drawn.",
                      logs[0] != '\0' ? " (" : "", logs, logs[0] != '\0' ? "/ico-pc.log)" : "", also,
                      dumpName[0] != '\0' ? "together they show" : "it says");

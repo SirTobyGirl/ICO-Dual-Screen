@@ -16,6 +16,7 @@
 
 #include "config.h"
 #include "gpu_driver.h"
+#include "host_config.h"
 #include "thor.h"
 #include "thor_driver_rule.h"
 
@@ -120,5 +121,15 @@ void thor_driver_offer(const char *root)
     }
     if (fresh) {
         line_write(mark, ours);
+    }
+}
+
+void thor_graphics_stopped(void)
+{
+    char dir[1024], path[1100];
+
+    if (ico_host_logs_dir(dir, sizeof(dir)) == 0) {
+        snprintf(path, sizeof(path), "%s/thor-graphics-stopped", dir);
+        line_write(path, "the graphics driver stopped responding");
     }
 }
