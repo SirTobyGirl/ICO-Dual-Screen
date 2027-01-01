@@ -34,6 +34,7 @@ TICK = 0.2  # seconds between states
 AGAIN = 3.0  # seconds until a ghost is looked for again where no walk passes
 HELLO_SECONDS = 5  # to say who you are after connecting
 SILENT_SECONDS = 25  # without a message, then the player is gone
+LONGEST_MESSAGE = 1 + 4 * 64  # bytes: the numbers of 64 own walks; the app keeps 40
 RATE, BURST = 15.0, 40.0  # messages a second, and how many at once
 MAX_UNSENT = 64 * 1024  # bytes waiting for a slow player before they are dropped
 MAX_COORDINATE = 60_000.0
@@ -387,7 +388,7 @@ class Hub:
         allowance, last = BURST, time.monotonic()
         while True:
             async with asyncio.timeout(SILENT_SECONDS):
-                opcode, data = await read_frame(reader)
+                opcode, data = await read_frame(reader, LONGEST_MESSAGE)
             now = time.monotonic()
             allowance, last = min(BURST, allowance + (now - last) * RATE) - 1, now
             if allowance < 0:

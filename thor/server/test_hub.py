@@ -139,6 +139,17 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         a.send(bytes([h.C_AWAY]))
         await a.hear(h.S_LEAVE)
 
+    async def test_a_player_of_many_walks_gets_in(self):
+        """More than 31 were longer than a short message, and the server hung up on them, for good."""
+        a = await self.app("/rooms", HELLO, bytes([h.C_MINE]) + struct.pack("<I", 7) * 40, move())
+        await a.hear(h.S_WELCOME)
+        await asyncio.sleep(0.1)
+        self.assertEqual(self.hub.online(), 1)
+        b = await self.app("/rooms", HELLO, bytes([h.C_MINE]) + struct.pack("<I", 7) * 65)
+        await b.hear(h.S_WELCOME)
+        await asyncio.sleep(0.1)
+        self.assertEqual(self.hub.online(), 1)  # no message without an end
+
     async def test_nobody_meets_the_walk_they_just_made(self):
         a = await self.app("/rooms", HELLO, move())
         await a.hear(h.S_WELCOME)
