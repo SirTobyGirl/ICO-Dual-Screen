@@ -4,6 +4,7 @@ public interface SharedPreferences {
     String getString(String key, String initial);
     boolean getBoolean(String key, boolean initial);
     int getInt(String key, int initial);
+    boolean contains(String key);
     Editor edit();
     interface Editor {
         Editor putString(String key, String value);

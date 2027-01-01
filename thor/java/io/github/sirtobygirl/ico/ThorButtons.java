@@ -47,24 +47,47 @@ public final class ThorButtons {
         return page;
     }
 
-    /** Said once, before anything is sent: what being online shows of the player. Yes comes first; after that nothing online asks again. */
-    @SuppressLint("ClickableViewAccessibility")
+    /** Said once, before anything is sent: what being online shows of the player. Yes comes first; after that only how ghosts appear is asked. */
     public static View online(Context context, java.util.function.Consumer<Boolean> answer) {
+        LinearLayout page = page(context);
+        page.addView(words(context, "You are not alone here", 24, 0xffe8dcc0));
+        page.addView(words(context, "Others who play appear as ghosts, and you appear to them:\nwhere you walk, under a made-up name. Nothing else is shared.", 16, 0xffa8a090));
+        page.addView(choice(context, "PLAY ONLINE", "", 0xffe8dcc0, view -> answer.accept(true)));
+        page.addView(choice(context, "NOT NOW", "", 0xffa8a090, view -> answer.accept(false)));
+        return page;
+    }
+
+    /** Once, to those who are online: whether others may show them the way. True is without spoilers. */
+    public static View spoilers(Context context, java.util.function.Consumer<Boolean> answer) {
+        LinearLayout page = page(context);
+        page.addView(words(context, "How should ghosts appear?", 24, 0xffe8dcc0));
+        page.addView(choice(context, "SPOILER-FREE", "They come later, the slowest first,\nso that you can solve a room yourself.", 0xffe8dcc0, view -> answer.accept(true)));
+        page.addView(choice(context, "RIGHT AWAY", "They walk with you from the moment you enter.\nThey may show you the way.", 0xffe8dcc0, view -> answer.accept(false)));
+        page.addView(words(context, "You can change this in Settings.", 16, 0xffa8a090));
+        return page;
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private static LinearLayout page(Context context) {
         LinearLayout page = new LinearLayout(context);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setGravity(Gravity.CENTER);
         page.setBackgroundColor(0xf0141618);
         page.setOnTouchListener((view, event) -> true);
-        page.addView(words(context, "You are not alone here", 24, 0xffe8dcc0));
-        page.addView(words(context, "Others who play appear as ghosts, and you appear to them:\nwhere you walk, under a made-up name. Nothing else is shared.", 16, 0xffa8a090));
-        for (boolean yes : new boolean[] {true, false}) {
-            TextView button = words(context, yes ? "PLAY ONLINE" : "NOT NOW", 20, yes ? 0xffe8dcc0 : 0xffa8a090);
-            int room = Math.round(18 * context.getResources().getDisplayMetrics().density);
-            button.setPadding(room, room, room, room);
-            button.setOnClickListener(view -> answer.accept(yes));
-            page.addView(button, new LinearLayout.LayoutParams(-1, -2));
-        }
         return page;
+    }
+
+    /** Something to press: a name and, if any, what it means. */
+    private static View choice(Context context, String name, String meaning, int colour, View.OnClickListener pressed) {
+        LinearLayout button = new LinearLayout(context);
+        button.setOrientation(LinearLayout.VERTICAL);
+        int room = Math.round(18 * context.getResources().getDisplayMetrics().density);
+        button.setPadding(room, room, room, room);
+        button.addView(words(context, name, 20, colour), new LinearLayout.LayoutParams(-1, -2));
+        if (!meaning.isEmpty()) button.addView(words(context, meaning, 16, 0xffa8a090), new LinearLayout.LayoutParams(-1, -2));
+        button.setOnClickListener(pressed);
+        button.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        return button;
     }
 
     private static TextView words(Context context, String words, int size, int colour) {

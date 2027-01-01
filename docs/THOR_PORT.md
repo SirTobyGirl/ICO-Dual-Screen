@@ -125,7 +125,8 @@ The page CO-OP is only there in a build with a server: `-PthorServer=wss://...`;
 
 Off until the player answers PLAY ONLINE, or turns "Online" on. Sends where Ico and Yorda are five times a second, to a server that passes it on to
 those in the same room; walks of earlier come one by one, after half the time a room usually
-takes (`thor/server/PROTOCOL.md`). The figures are dots of light added into the game's own list
+takes (`thor/server/PROTOCOL.md`). Who is online is asked once whether ghosts should come spoiler-free or right away (setting `spoiler-free`, the row under Online);
+until then they come as before. `ThorFamily.java` has that row here only, not yet in Thor-Template. The figures are dots of light added into the game's own list
 of effects (`dl_Swap`), hidden behind walls by the depth test. They are blended, not added up: added
 light made a white blob of them in bright rooms (seen on the Thor, 2026-12-30). Outside the figures the picture is the same to the byte.
 Nobody is shown in scenes, menus or a game together.

@@ -67,6 +67,7 @@ Sites that link to this page are welcome, and so is Obtainium.
 - **Online play** is off until you choose **PLAY ONLINE**, and can be switched off in **Settings**. While you walk about, it sends where Ico and Yorda are, which
   way you face and the room. You get a made-up name. Some walks are kept to be shown later as ghosts, without anything that says whose they were,
   and how long it took to go on to the next room, so that ghosts don't show you the way too soon.
+  **Spoiler-free ghosts** in **Settings** makes them wait longer, sends the slowest first and leaves out the end of their walk. You are asked once which you like better.
 - **A game together** sends what you both press, and at the start the host's current game. Our server passes it on and keeps nothing.
 - **A crash report** goes only if you press **Send** after a crash, or have chosen to always send them. **See what's sent** shows all of it: the game's log, your device's model and Android version. No saves.
 - As with any online service, the server sees your internet address while you are connected. It is not kept with the walks.

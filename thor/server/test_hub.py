@@ -109,7 +109,7 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_wrong_messages_end_it(self):
         nan = bytes([h.C_MOVE]) + struct.pack("<3f8x", float("nan"), 0, 0)
-        for wrong in (nan, move(1e6), bytes([h.C_MOVE, 1]), bytes([99]), b"", move(how=0x40), bytes([h.C_MINE, 1])):
+        for wrong in (nan, move(1e6), bytes([h.C_MOVE, 1]), bytes([99]), b"", move(how=0x40), bytes([h.C_MINE, 1]), bytes([h.C_WISH]), bytes([h.C_WISH, 9])):
             a = await self.app("/rooms", HELLO)
             await a.hear(h.S_WELCOME)
             a.send(wrong)
@@ -192,6 +192,60 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await b.hear(h.S_JOIN))[4], h.PLAYER)
         self.assertTrue(await b.silent(h.S_JOIN, 0.3))
         await standing
+
+    async def wishing(self, wish: int, usual: int):
+        """Somebody already in the room, and a player with that wish who comes in."""
+        self.hub.shelf.stays[9] = [usual, usual]
+        there = await self.app("/rooms", HELLO, move(1, 1))
+        await there.hear(h.S_WELCOME)
+        a = await self.app("/rooms", HELLO)
+        self.assertEqual((await a.hear(h.S_WELCOME))[8:], bytes([h.KNOWS]))
+        a.send(bytes([h.C_WISH, wish]))
+        a.send(move(10, 50))
+        await there.hear(h.S_JOIN)  # they are seen themselves, whatever they wish to see
+        return a, there, next(p for p in self.hub.players.values() if p.wish == wish)
+
+    async def test_without_spoilers_nobody_is_there_at_first(self):
+        a, there, player = await self.wishing(h.NO_SPOILERS, 60)
+        self.hub.shelf.add(walk(1))
+        self.assertAlmostEqual(player.due, 60)  # not half of it
+        there.send(move(3, 3))
+        self.assertTrue(await a.silent(h.S_JOIN))
+        player.been[9] = 61.0  # they had their time
+        self.assertEqual((await a.hear(h.S_JOIN))[4], h.PLAYER)
+        there.send(move(5, 5))
+        await a.hear(h.S_STATE)
+        a.send(move(room=10))
+        await a.hear(h.S_LEAVE)
+        a.send(move())  # back: no new wait
+        self.assertEqual((await a.hear(h.S_JOIN))[4], h.PLAYER)
+        self.assertEqual((await a.hear(h.S_JOIN))[4], h.GHOST)
+
+    async def test_at_once_and_another_choice_later(self):
+        self.hub.shelf.add(walk(1))
+        a, there, player = await self.wishing(h.AT_ONCE, 60)
+        self.assertEqual((await a.hear(h.S_JOIN))[4], h.PLAYER)
+        self.assertEqual(player.due, h.SOON)
+        for _ in range(14):
+            a.send(move(10, 50))
+            await asyncio.sleep(0.1)
+        self.assertEqual((await a.hear(h.S_JOIN))[4], h.GHOST)
+        a.send(bytes([h.C_WISH, h.NO_SPOILERS]))
+        await a.hear(h.S_LEAVE)
+        await a.hear(h.S_LEAVE)  # both go at once
+        self.assertEqual((player.met, player.ghosts), (set(), {}))
+        there.send(move(3, 3))
+        self.assertTrue(await a.silent(h.S_JOIN))
+        a.send(bytes([h.C_WISH, h.AT_ONCE]))
+        self.assertEqual((await a.hear(h.S_JOIN))[4], h.PLAYER)
+
+    async def test_an_app_that_does_not_ask_meets_others_as_before(self):
+        self.hub.shelf.stays[9] = [20, 20]
+        one, two = await self.app("/rooms", HELLO, move()), await self.app("/rooms", HELLO)
+        await one.hear(h.S_WELCOME)
+        two.send(move(1, 1))
+        self.assertEqual((await two.hear(h.S_JOIN))[4], h.PLAYER)
+        self.assertEqual([p.due for p in self.hub.players.values()], [10.0, 10.0])
 
     async def together(self):
         host = await self.app("/coop", HOST)
@@ -301,6 +355,32 @@ class WalkTest(unittest.TestCase):
         _, start = shelf.pick(5, set(), set(), (0, 0, 9000))  # at its end: still some way to go
         self.assertGreaterEqual(60 - one.steps[start][0], walks.LEFT)
         self.assertEqual(shelf.pick(5, set(), set(), (0, 0, 0))[1], 0)
+
+    def test_without_spoilers_the_slowest_comes_first_and_no_end_is_shown(self):
+        shelf = walks.Shelf()
+        for number, seconds in ((1, 70), (2, 120), (3, 90)):
+            shelf.put(walk(number, seconds=seconds))
+        at, seen = (0, 0, 3000), []
+        for _ in range(3):
+            one, start = shelf.pick(9, set(), set(seen), at, False)
+            seen.append(one.number)
+            ghost = h.Ghost(b"\0\0", one, 0.0, start, one.ending)
+            last = walks.PLACE.unpack_from(ghost.advance(9999.0))
+            self.assertAlmostEqual(one.places[-1][2] - last[2], walks.ENDING, delta=31)
+            self.assertTrue(ghost.done(9999.0))
+        self.assertEqual(seen, [struct.pack("<I", n) for n in (2, 3, 1)])
+        self.assertIsNone(shelf.pick(9, set(), set(), (0, 0, 20000), False))  # only the end comes by here
+        short = walk(4, seconds=9)  # never far from where it ends
+        self.assertEqual(short.ending, 0)
+        self.assertIsNone(short.begin((0, 0, 0), short.ending))
+
+    def test_the_time_alone_has_bounds(self):
+        shelf = walks.Shelf()
+        self.assertEqual(shelf.alone(9), walks.WAIT_LEAST)
+        shelf.stays[9] = [40, 100]
+        self.assertEqual((shelf.alone(9), shelf.wait(9)), (100, walks.WAIT_MOST))
+        shelf.stays[9] = [600]
+        self.assertEqual(shelf.alone(9), walks.USUAL_MOST)
 
     def test_another_room_ends_a_walk_and_stands_are_short(self):
         r = walks.Recorder()

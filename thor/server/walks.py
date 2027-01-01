@@ -28,6 +28,8 @@ NEAR, LEVEL = 1500.0, 400.0  # units across and up or down: a walk that comes no
 LEAD = 8.0  # seconds before its closest a ghost begins
 APART = 400.0  # units: nor does it begin nearer than this, if the walk has such a place
 LEFT = 5.0  # seconds of walk there must be from there
+USUAL_MOST = 300.0  # seconds: the longest a player waits who wants no spoilers
+ENDING = 1500.0  # units: this last stretch of a walk, which mostly leads to the way out, is not shown to them
 MAGIC = b"IDW1"
 HEAD = struct.Struct("<4s4s2sH")  # magic, number, name, steps
 STEP = struct.Struct("<H24s")  # milliseconds since the last one, a move
@@ -44,12 +46,24 @@ class Walk:
         self.steps = steps  # when, in seconds from the start, and the move
         self.room = room_of(steps[0][1])
         self.places = [PLACE.unpack_from(move)[:3] for _, move in steps]
+        self.ending = self.before_the_end()
 
-    def begin(self, at: tuple[float, float, float]) -> int | None:
-        """The step to begin with so that somebody at this place sees it pass; None when it stays too far away. Rooms with one number can
+    def before_the_end(self) -> int:
+        """How many steps there are until the player was near the place the walk ends at, for good. 0: they never were far from it."""
+        x, y, z = self.places[-1]
+        for i in range(len(self.places), 0, -1):
+            a, b, c = self.places[i - 1]
+            if math.hypot(a - x, c - z) > ENDING or abs(b - y) > LEVEL:
+                return i
+        return 0
+
+    def begin(self, at: tuple[float, float, float], until: int | None = None) -> int | None:
+        """The step to begin with, of the first "until" ones, so that somebody at this place sees it pass; None when it stays too far away. Rooms with one number can
         have parts that don't see each other: the warehouse's two floors are 50 metres apart."""
-        far = [math.hypot(x - at[0], z - at[2]) if abs(y - at[1]) <= LEVEL else math.inf for x, y, z in self.places]
-        last = self.steps[-1][0]
+        far = [math.hypot(x - at[0], z - at[2]) if abs(y - at[1]) <= LEVEL else math.inf for x, y, z in self.places[:until]]
+        if not far:
+            return None
+        last = self.steps[len(far) - 1][0]
         near = [i for i, d in enumerate(far) if d <= NEAR]
         if not near:
             return None
@@ -170,13 +184,26 @@ class Shelf:
 
     def wait(self, room: int) -> float:
         """Seconds a player has the room to themselves before a ghost comes, and between two ghosts: half the usual stay, so that a ghost
-        doesn't show the way at once, but still comes while most are there. The usual stay is the average of the longer half, as many
-        only run through a room they know. Before anyone has gone on from there: the longest kept walk."""
+        doesn't show the way at once, but still comes while most are there. Before anyone has gone on from there: the longest kept walk."""
+        return min(WAIT_MOST, max(WAIT_LEAST, WAIT * self.usual(room)))
+
+    def usual(self, room: int) -> float:
+        """The seconds players take in a room: the average of the longer half, as many only run through a room they know."""
         stays = sorted(self.stays.get(room, ()))
         longer = stays[len(stays) // 2 :] or [max((w.steps[-1][0] for w in self.rooms.get(room, ())), default=0.0)]
-        return min(WAIT_MOST, max(WAIT_LEAST, WAIT * sum(longer) / len(longer)))
+        return sum(longer) / len(longer)
 
-    def pick(self, room: int, never: set[bytes], rather_not: set[bytes], at: tuple[float, float, float]) -> tuple[Walk, int] | None:
-        """A walk that passes the player's place, and the step to begin with."""
-        there = [(w, start) for w in self.rooms.get(room, ()) if w.number not in never and (start := w.begin(at)) is not None]
-        return random.choice([one for one in there if one[0].number not in rather_not] or there) if there else None
+    def alone(self, room: int) -> float:
+        """Seconds a player who wants no spoilers has the room to themselves, from ghosts and from others who are there."""
+        return min(USUAL_MOST, max(WAIT_LEAST, self.usual(room)))
+
+    def pick(self, room: int, never: set[bytes], rather_not: set[bytes], at: tuple[float, float, float],
+             spoilers: bool = True) -> tuple[Walk, int] | None:
+        """A walk that passes the player's place, and the step to begin with. Without spoilers the slowest comes first, as whoever took long
+        gives the least away, and none is shown to its end."""
+        there = [(w, start) for w in self.rooms.get(room, ())
+                 if w.number not in never and (start := w.begin(at, None if spoilers else w.ending)) is not None]
+        new = [one for one in there if one[0].number not in rather_not] or there
+        if not new:
+            return None
+        return random.choice(new) if spoilers else max(new, key=lambda one: one[0].steps[-1][0])

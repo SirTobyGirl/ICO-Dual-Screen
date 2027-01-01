@@ -16,10 +16,11 @@ sends the first message; version is 1 on both paths.
 | 2 | move | MOVE, at most 15 a second |
 | 3 | my walks | u32 each: numbers of kept walks that are the player's own, so that they are not shown to them |
 | 4 | away | in a scene, a menu or a game together: others no longer see the player, and nothing is sent to them |
+| 5 | wish | u8 1 no spoilers, 2 others at once. Only to a server that said it takes this; at any time, the last one holds |
 
 | To the app | | |
 |---|---|---|
-| 1 | welcome | 2 bytes name, u16 online, u32 the number this walk would be kept under |
+| 1 | welcome | 2 bytes name, u16 online, u32 the number this walk would be kept under, u8 1: takes a wish (missing from older servers) |
 | 2 | join | u16 id, 2 bytes name, u8 0 a player, 1 a walk of earlier |
 | 3 | leave | u16 id |
 | 4 | state | u8 count, then id and MOVE of each; five times a second |
@@ -41,6 +42,16 @@ walk passes by, it looks again every 3 seconds.
 **When they come:** each player has the room to themselves first; then walks come one by one, with the same wait before each. The wait is half the
 room's usual stay, 5 seconds at least. The usual stay is the average of the longer half of the last 30, counted until the player goes on to another room,
 without scenes and pauses, 10 minutes at most (`stays.json`: rooms and seconds only). Without any yet: the longest kept walk. Never more than 45 seconds. Nobody meets their own walks.
+
+**What a player wishes** changes this for what they see, not for how others see them:
+
+| | No wish | No spoilers | At once |
+|---|---|---|---|
+| First walk | half the usual stay, 5 to 45 seconds | the whole usual stay, 5 seconds to 5 minutes; time in a room adds up over visits | 1 second |
+| The next | the same again | half the usual stay, 5 to 45 seconds | 5 seconds |
+| Which | any | the slowest first | any |
+| How much of it | all | not the last 15 metres before the place it ends at, as that is mostly the way out | all |
+| Players who are there | at once | after the same wait as the first walk | at once |
 
 ## The game together
 

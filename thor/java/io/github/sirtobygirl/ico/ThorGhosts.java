@@ -61,7 +61,10 @@ public final class ThorGhosts {
         private float between(int what, float part) { return at[0][what] + (at[1][what] - at[0][what]) * part; }
     }
 
-    private static final int VERSION = 1, HELLO = 1, MOVE = 2, MINE = 3, AWAY = 4, WELCOME = 1, JOIN = 2, LEAVE = 3, STATE = 4, REFUSED = 5;
+    /** The setting; while it is missing the player has not been asked, and the server does as it did before there was a choice. */
+    static final String NO_SPOILERS = "spoiler-free";
+
+    private static final int VERSION = 1, HELLO = 1, MOVE = 2, MINE = 3, AWAY = 4, WISH = 5, WELCOME = 1, JOIN = 2, LEAVE = 3, STATE = 4, REFUSED = 5;
     private static final int MOVE_SIZE = 24, KEPT = 40, FIGURE = 12, FIGURES = 8;
     private static final long EVERY_MS = 200, PING_MS = 10000;
     private static final String[] FIRST = {"Quiet", "Pale", "Distant", "Wandering", "Patient", "Lonely", "Swift", "Grey", "Early", "Last",
@@ -81,6 +84,7 @@ public final class ThorGhosts {
     private volatile ThorState state;
     private volatile boolean hidden;
     private volatile int online;
+    private volatile boolean asks; // this server takes a wish; an older one would hang up
     private int drawn;
 
     public ThorGhosts(SharedPreferences prefs) { this.prefs = prefs; }
@@ -135,6 +139,7 @@ public final class ThorGhosts {
             try (ThorLink now = new ThorLink(server, "/rooms", new byte[] {HELLO, VERSION})) {
                 synchronized (this) {
                     if (thread != Thread.currentThread()) return;
+                    asks = false;
                     link = now;
                 }
                 ThorLink.log("ghosts: connected");
@@ -177,9 +182,15 @@ public final class ThorGhosts {
     private void tell(ThorLink to) {
         boolean away = true;
         long pinged = System.currentTimeMillis();
+        int told = 0;
         try {
             while (link == to) {
                 Thread.sleep(EVERY_MS);
+                int wish = !prefs.contains(NO_SPOILERS) ? 0 : prefs.getBoolean(NO_SPOILERS, false) ? 1 : 2;
+                if (asks && wish != told) {
+                    to.send(new byte[] {WISH, (byte) wish}, 0, 2);
+                    told = wish;
+                }
                 ThorState s = state;
                 if (walking(s) && !s.paused) {
                     to.send(pack(s), 0, move.length);
@@ -245,6 +256,7 @@ public final class ThorGhosts {
                 name(in);
                 online = in.getShort() & 0xffff;
                 remember(in.getInt());
+                asks = in.hasRemaining() && in.get() != 0;
             }
             case JOIN -> {
                 int id = in.getShort() & 0xffff;

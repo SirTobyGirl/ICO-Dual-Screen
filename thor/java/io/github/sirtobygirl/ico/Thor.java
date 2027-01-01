@@ -129,12 +129,13 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         }
     }
 
-    /** The only two questions, each asked once and never during play: which buttons the handheld has, and being online. */
+    /** The only questions, each asked once and never during play: which buttons the handheld has, being online, and then how ghosts appear. */
     private void question() {
         if (asking || lower == null || demo != null || state != null && state.playing) return;
         boolean buttons = !ThorButtons.asked(prefs);
         boolean online = !buttons && !server.isEmpty() && !prefs.contains("ghosts");
-        if (!buttons && !online) return;
+        boolean spoilers = !buttons && !server.isEmpty() && prefs.getBoolean("ghosts", false) && !prefs.contains(ThorGhosts.NO_SPOILERS);
+        if (!buttons && !online && !spoilers) return;
         asking = true;
         ThorLowerView over = lower;
         View[] page = {null};
@@ -144,6 +145,9 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         };
         page[0] = buttons ? ThorButtons.question(over.getContext(), kind -> {
             caps(kind);
+            done.run();
+        }) : spoilers ? ThorButtons.spoilers(over.getContext(), yes -> {
+            prefs.edit().putBoolean(ThorGhosts.NO_SPOILERS, yes).apply(); // ThorGhosts looks at it all the time
             done.run();
         }) : ThorButtons.online(over.getContext(), yes -> {
             prefs.edit().putBoolean("ghosts", yes).apply();
@@ -255,6 +259,7 @@ public final class Thor implements Application.ActivityLifecycleCallbacks, ThorS
         press(ThorFamily.ALIGN, () -> "Start", () -> true, () -> activity.startActivity(new Intent(activity, AlignActivity.class)));
         // Nothing is sent before the player has answered the one question about it (question()).
         own(ThorFamily.ONLINE, "ghosts", false, () -> !server.isEmpty(), on -> haunt());
+        own(ThorFamily.SPOILERS, ThorGhosts.NO_SPOILERS, false, () -> !server.isEmpty() && prefs.getBoolean("ghosts", false), on -> {});
         press(ThorFamily.FOLDER, () -> saves.enabled() ? saves.status() : "Choose a folder", () -> true, () -> {
             if (saves.enabled()) saves.syncAsync(); else saves.pick();
         });

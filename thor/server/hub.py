@@ -42,10 +42,13 @@ WORDS = 32  # in each of the app's two lists for names
 NAMES = [bytes([a, n]) for a in range(WORDS) for n in range(WORDS)]
 PRESENT = 1.0  # seconds between two moves that still count as being in the room: a pause does not
 
-C_HELLO, C_MOVE, C_MINE, C_AWAY = 1, 2, 3, 4  # from the app
+C_HELLO, C_MOVE, C_MINE, C_AWAY, C_WISH = 1, 2, 3, 4, 5  # from the app
 S_WELCOME, S_JOIN, S_LEAVE, S_STATE, S_REFUSED = 1, 2, 3, 4, 5  # to the app
 REFUSED_VERSION, REFUSED_FULL, REFUSED_CODE = 1, 2, 3
 PLAYER, GHOST = 0, 1  # what a join is of
+UNASKED, NO_SPOILERS, AT_ONCE = 0, 1, 2  # how a player wants to meet others; an app that doesn't ask gets the first
+KNOWS = 1  # at the end of a welcome: this server takes C_WISH, which an older one hangs up on
+SOON, NEXT = 1.0, 5.0  # seconds until the first ghost for those who want them at once, and between two
 MOVE = struct.Struct("<3fBBBB3hH")  # place, turn (256 a full one), how, room, speed, Yorda from him, the clock (50 a second)
 HOW = 0x03  # the bits of "how" there are: Yorda is there, hand in hand
 ID = struct.Struct("<H")
@@ -120,6 +123,45 @@ class Player:
         self.due = 0.0  # the stay at which the next ghost comes
         self.ghosts: dict[bytes, Ghost] = {}  # everybody has their own: how long they have been there differs
         self.shown: deque[bytes] = deque(maxlen=CAPACITY)
+        self.wish = UNASKED
+        self.been: Counter[int] = Counter()  # seconds in each room since connecting, for NO_SPOILERS: coming back is no new start
+        self.met: set[bytes] = set()  # who in the group has been shown to them
+
+    def first(self, shelf: Shelf) -> float:
+        """The stay at which the first ghost comes, in the room they are in."""
+        if self.wish == NO_SPOILERS:
+            return max(0.0, shelf.alone(self.room) - self.been[self.room])
+        return SOON if self.wish == AT_ONCE else shelf.wait(self.room)
+
+    def open(self, shelf: Shelf) -> bool:
+        """Whether they may see others who are there now."""
+        return self.wish != NO_SPOILERS or self.been[self.room] >= shelf.alone(self.room)
+
+    def meet(self, other: Player) -> None:
+        if other is self or other.id in self.met:
+            return
+        self.met.add(other.id)
+        self.send(other.card())
+        if other.move:
+            self.send(bytes([S_STATE, 1]) + other.id + other.move)
+
+    def part(self, number: bytes) -> None:
+        if number in self.met:
+            self.met.remove(number)
+            self.send(bytes([S_LEAVE]) + number)
+
+    def wishes(self, wish: int, shelf: Shelf) -> None:
+        """Another choice holds from now on: what it would not have shown goes."""
+        if wish == self.wish:
+            return
+        self.wish = wish
+        if self.room >= 0:
+            self.due = self.stay + self.first(shelf)
+        if not self.open(shelf):
+            for number in list(self.met):
+                self.part(number)
+            for number in list(self.ghosts):
+                self.dismiss(number)
 
     def send(self, payload: bytes) -> None:
         transport = self.writer.transport
@@ -149,12 +191,13 @@ class Player:
             self.dismiss(next(iter(self.ghosts)))
         if len(self.ghosts) < room and self.stay >= self.due:
             here = {g.walk.number for g in self.ghosts.values()}
-            if not (one := shelf.pick(self.room, here | self.mine, set(self.shown), PLACE.unpack_from(self.move)[:3])):
+            if not (one := shelf.pick(self.room, here | self.mine, set(self.shown), PLACE.unpack_from(self.move)[:3],
+                                         self.wish != NO_SPOILERS)):
                 self.due = self.stay + AGAIN  # nobody came by here: perhaps where they go next
             else:
-                self.due = self.stay + shelf.wait(self.room)
+                self.due = self.stay + (NEXT if self.wish == AT_ONCE else shelf.wait(self.room))
                 walk, start = one
-                ghost = Ghost(number(), walk, now, start)
+                ghost = Ghost(number(), walk, now, start, walk.ending if self.wish == NO_SPOILERS else None)
                 self.ghosts[ghost.id] = ghost
                 self.shown.append(walk.number)
                 self.send(ghost.card())
@@ -163,8 +206,9 @@ class Player:
 class Ghost:
     """A walk being shown."""
 
-    def __init__(self, number: bytes, walk: Walk, now: float, start: int = 0):
+    def __init__(self, number: bytes, walk: Walk, now: float, start: int = 0, end: int | None = None):
         self.id, self.walk, self.began, self.at = number, walk, now - walk.steps[start][0], start
+        self.end = len(walk.steps) if end is None else end  # the steps that are shown
         self.move: bytes | None = None
 
     def card(self) -> bytes:
@@ -172,7 +216,7 @@ class Ghost:
 
     def advance(self, now: float) -> bytes | None:
         before = self.at
-        while self.at < len(self.walk.steps) and self.walk.steps[self.at][0] <= now - self.began:
+        while self.at < self.end and self.walk.steps[self.at][0] <= now - self.began:
             self.at += 1
         if self.at == before:
             return None
@@ -180,43 +224,41 @@ class Ghost:
         return self.move
 
     def done(self, now: float) -> bool:
-        return self.at == len(self.walk.steps) and now - self.began > self.walk.steps[-1][0] + 1.0
+        return self.at == self.end and now - self.began > self.walk.steps[self.end - 1][0] + 1.0
 
 
 class Group:
-    """Those in one room who see each other."""
+    """Those in one room who see each other, each as soon as they may (Player.open)."""
 
     def __init__(self, room: int) -> None:
         self.room = room
         self.players: dict[bytes, Player] = {}
 
-    def tell(self, payload: bytes, but: Player | None = None) -> None:
-        for player in self.players.values():
-            if player is not but:
-                player.send(payload)
-
-    def add(self, player: Player) -> None:
-        for other in self.players.values():
-            player.send(other.card())
-            if other.move:
-                player.send(bytes([S_STATE, 1]) + other.id + other.move)
-        self.tell(player.card())
+    def add(self, player: Player, shelf: Shelf) -> None:
         self.players[player.id] = player
         player.group = self
+        self.introduce(shelf)
+
+    def introduce(self, shelf: Shelf) -> None:
+        for player in self.players.values():
+            if len(player.met) < len(self.players) - 1 and player.open(shelf):
+                for other in self.players.values():
+                    player.meet(other)
 
     def remove(self, player: Player) -> None:
         del self.players[player.id]
         player.group = None
-        self.tell(bytes([S_LEAVE]) + player.id)
         for other in self.players.values():
-            player.send(bytes([S_LEAVE]) + other.id)
+            other.part(player.id)
+            player.part(other.id)
         for ghost in list(player.ghosts):
             player.dismiss(ghost)
 
-    def tick(self) -> None:
+    def tick(self, shelf: Shelf) -> None:
+        self.introduce(shelf)
         moved = [p for p in self.players.values() if p.moved and p.move]
         for player in self.players.values() if moved else ():
-            if others := [p for p in moved if p is not player]:
+            if others := [p for p in moved if p.id in player.met]:
                 player.send(bytes([S_STATE, len(others)]) + b"".join(p.id + p.move for p in others))
         for player in moved:
             player.moved = False
@@ -263,7 +305,7 @@ class Hub:
         group = max(quiet, key=lambda g: len(g.players)) if quiet else Group(room)
         if not quiet:
             self.groups.append(group)
-        group.add(player)
+        group.add(player, self.shelf)
 
     def leave(self, player: Player) -> None:
         if group := player.group:
@@ -272,7 +314,7 @@ class Hub:
                 self.groups.remove(group)
 
     def welcome(self, player: Player) -> None:
-        player.send(bytes([S_WELCOME]) + player.name + struct.pack("<H", min(self.online(), 65535)) + player.recorder.number)
+        player.send(bytes([S_WELCOME]) + player.name + struct.pack("<H", min(self.online(), 65535)) + player.recorder.number + bytes([KNOWS]))
 
     def keep(self, player: Player) -> None:
         if walk := player.recorder.finish(player.name):
@@ -286,7 +328,7 @@ class Hub:
             await asyncio.sleep(TICK)
             for group in list(self.groups):
                 try:
-                    group.tick()
+                    group.tick(self.shelf)
                     for player in list(group.players.values()):
                         player.haunt(self.shelf, time.monotonic(), self.number)
                 except Exception as error:  # one group must not stop the others, nor itself for good
@@ -411,9 +453,11 @@ class Hub:
                 if room_of(move) != player.room:
                     if player.room >= 0:
                         self.shelf.stayed(player.room, player.stay)
-                    player.room, player.stay, player.due = room_of(move), 0.0, self.shelf.wait(room_of(move))
+                    player.room, player.stay = room_of(move), 0.0
+                    player.due = player.first(self.shelf)
                 elif now - player.seen_at <= PRESENT:
                     player.stay += now - player.seen_at
+                    player.been[player.room] += now - player.seen_at
                 player.seen_at = now
                 if player.group is None or player.group.room != room_of(move):
                     self.enter(player, room_of(move))
@@ -433,6 +477,10 @@ class Hub:
                     raise Bad("mine")
                 if not self.own_ghosts:
                     player.mine |= {rest[i : i + 4] for i in range(0, len(rest), 4)}
+            elif kind == C_WISH:
+                if len(rest) != 1 or rest[0] not in (NO_SPOILERS, AT_ONCE):
+                    raise Bad("wish")
+                player.wishes(rest[0], self.shelf)
             else:
                 raise Bad("message")
 

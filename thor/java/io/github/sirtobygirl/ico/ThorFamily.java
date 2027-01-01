@@ -9,7 +9,7 @@ import java.util.List;
  */
 final class ThorFamily {
     static final String MODE = "Mode", BUTTONS = "Button colours", LIGHTS = "Stick lights", HIDE = "Hide panel in play",
-            ALIGN = "Line up the two screens", ONLINE = "Online", FOLDER = "Save folder", FOLDER_STOP = "Stop using the save folder",
+            ALIGN = "Line up the two screens", ONLINE = "Online", SPOILERS = "Spoiler-free ghosts", FOLDER = "Save folder", FOLDER_STOP = "Stop using the save folder",
             UPDATES = "Auto updates", FEEDBACK = "Feedback", CRASH = "Share the last crash report";
 
     /** thor_game_mode's, in its order. */
@@ -25,6 +25,7 @@ final class ThorFamily {
             {ALIGN, "So that the picture runs straight on behind the hinge"},
             null,
             {ONLINE, "See others where you are, and be seen, under a made-up name"},
+            {SPOILERS, "They come later, the slowest first, without the end of their walk"},
             {FOLDER, "Keeps saves in step with Drive, Syncthing or a PC"},
             {FOLDER_STOP, "Your saves stay here and in the folder"},
             {UPDATES, "Looks for a new version at start, and asks first"},
